@@ -36,6 +36,14 @@ python -m research.patient_separation.run validate --current <live checkpoint> -
 python -m research.patient_separation.run final --current <live checkpoint> --penn <folder>
 ```
 
+Add `--device cuda` to `train` to use a GPU. AMD cards on Windows need AMD's ROCm build of
+PyTorch (tested with 2.9.1+rocm7.2.1 on a Radeon RX 9060 XT). Each run records its device.
+
+On 21 December 2026 the first processor runs (small at step 9,000, large at step 3,000) were
+stopped and restarted from step 0 on the GPU, because the GPU trains about 7 to 9 times faster.
+The rules and data did not change, and no validation decision had been made. The stopped runs
+are kept in `OwnerRelease/patient-separation-v1/stopped-cpu-20261221`.
+
 PENN is a published comparator without a licence. Its files stay outside this repository and
 cannot be used in the application.
 

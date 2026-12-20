@@ -41,20 +41,21 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def provenance() -> dict:
+def provenance(device: str = "cpu") -> dict:
     def git(*args: str) -> str:
         return subprocess.check_output(["git", *args], cwd=data.REPO_ROOT, text=True).strip()
     if git("status", "--porcelain", "--", "research/patient_separation", "research/configs/patient_separation_v1.json", "app/ml"):
         raise SystemExit("Commit the code and config first, so the run can be traced.")
     return {"utc": datetime.now(timezone.utc).isoformat(), "commit": git("rev-parse", "HEAD"),
-            "config_sha256": data.config_sha256(), "torch": str(torch.__version__), "numpy": np.__version__}
+            "config_sha256": data.config_sha256(), "torch": str(torch.__version__), "numpy": np.__version__, "device": device}
 
 
 # ----- methods ----------------------------------------------------------------
 
 def separator(model: StethoFuseConvTasNet):
     model.eval()
-    return lambda mixture: model.separate_recording(torch.from_numpy(mixture)).numpy()
+    device = next(model.parameters()).device
+    return lambda mixture: model.separate_recording(torch.from_numpy(mixture).to(device)).cpu().numpy()
 
 
 def load_new(path: Path):
@@ -119,7 +120,7 @@ def keep_mixture(mixture: np.ndarray):
 
 # ----- commands ---------------------------------------------------------------
 
-def train(version: str, config: dict, threads: int) -> None:
+def train(version: str, config: dict, threads: int, device: str = "cpu") -> None:
     torch.set_num_threads(threads)
     choice = config["versions"][version]
     settings = {**config["training"], "steps": choice.get("steps", config["training"]["steps"])}
@@ -132,7 +133,7 @@ def train(version: str, config: dict, threads: int) -> None:
     folder = data.work_dir(config) / "runs" / version
     folder.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(settings["seed"])
-    model, run = PatientSeparator(profile), provenance()
+    model, run = PatientSeparator(profile).to(device), provenance(device)
     optimiser = torch.optim.AdamW(model.parameters(), lr=settings["learning_rate"], weight_decay=settings["weight_decay"])
     sampler, pairs = data.Sampler(config, choice["random_eq_db"]), data.evaluation_pairs(config, "validation")
     baseline = float(data.score(keep_mixture, pairs, config).mean())
@@ -152,7 +153,7 @@ def train(version: str, config: dict, threads: int) -> None:
         rate = (low + (high - low) * (1 + math.cos(math.pi * progress)) / 2) * min(1.0, (step + 1) / warmup)
         for group in optimiser.param_groups:
             group["lr"] = rate
-        mixture, targets = (torch.from_numpy(x) for x in sampler.batch(step))
+        mixture, targets = (torch.from_numpy(x).to(device) for x in sampler.batch(step))
         loss = fixed_label_loss(model(mixture[:, None]), targets)
         if not torch.isfinite(loss):
             raise RuntimeError(f"Loss is not finite at step {step}")
@@ -242,6 +243,7 @@ def main() -> None:
     trainer = commands.add_parser("train")
     trainer.add_argument("version", choices=["small", "large", "third"])
     trainer.add_argument("--threads", type=int, default=3)
+    trainer.add_argument("--device", default="cpu", help="cpu, or cuda for a GPU (AMD cards through ROCm)")
     for name in ("validate", "final"):
         command = commands.add_parser(name)
         command.add_argument("--current", type=Path, required=True, help="checkpoint of the live model")
@@ -254,7 +256,7 @@ def main() -> None:
         write_json(EVIDENCE / "patient_separation_data_v1.json", {"config_sha256": data.config_sha256(), "stores": result})
         print(json.dumps(result, indent=1))
     elif args.command == "train":
-        train(args.version, config, args.threads)
+        train(args.version, config, args.threads, args.device)
     else:
         {"validate": validate, "final": final}[args.command](config, args)
 
