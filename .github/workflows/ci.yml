@@ -77,7 +77,7 @@ jobs:
       - name: Clinical evaluation protocol, loaders and evidence (no patient data)
         run: |
           python -m pip install scikit-learn==1.9.1 soundfile==0.14.0 openpyxl==3.1.5
-          python -m pytest -q tests/test_clinical_research.py
+          python -m pytest -q tests/test_clinical_research.py tests/test_patient_separation.py
       - name: Documentation links
         run: python tools/check-doc-links.py
 

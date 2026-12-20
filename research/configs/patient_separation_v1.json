@@ -1,0 +1,47 @@
+{
+  "version": "stethofuse-patient-separation-v1",
+  "declared_utc": "2026-12-21",
+  "declaration": "Fixed before any training of this version. Goal: separate heart and lung sounds in a normal, unfiltered upload better than a plain frequency filter does. The network hears the unfiltered mixture of one heart recording and one lung recording, and learns three outputs that add up to its input: heart (below 250 Hz), lung (60-1200 Hz) and the rest. Each dataset has one role only. The earlier external pilot (2,304 updates) was judged only on manikin sounds; this version is judged on patient sounds, with a manikin guard. Patient recordings are dominated by one source but are not clean references, and all scored mixtures are made by computer, so passing is not clinical evidence.",
+  "data_root_env": "STETHOFUSE_CLINICAL_DATA",
+  "default_data_root": "../../OwnerRelease/clinical-data-20261120/extracted",
+  "default_work_dir": "../../OwnerRelease/patient-separation-v1",
+  "sample_rate_hz": 4000,
+  "bands_hz": {"heart": [null, 250], "lung": [60, 1200], "filter": "Butterworth order 4, zero phase"},
+  "datasets": {
+    "train": {"heart": ["circor", "physionet2016"], "lung": ["sprsound", "bracets", "respiratorydatabase_tr"]},
+    "validation": {"heart": ["heart_regurgitation"], "lung": ["icbhi"]},
+    "final_test": {"heart": ["bmdhs"], "lung": ["kauh"]}
+  },
+  "manikin": {"manifest": "research/manifests/hls_cmds_split_v1.csv", "audio": "datasets/hls_cmds/raw", "train_split": "development", "monitor_split": "validation", "final_test_split": "test"},
+  "known_limits": [
+    "PhysioNet 2016 publishes no patient identity, so it is used for training only.",
+    "BRACETS and ICBHI share recruiting hospitals; exact duplicates are removed, but a shared patient cannot be excluded.",
+    "Older models were already scored on part of BMD-HS, KAUH and on the manikin test mixtures; those scores are not used for any choice here.",
+    "ICBHI was training data for the PENN comparator, which favours PENN on validation."
+  ],
+  "quality": {"min_sec": 8.0, "min_std": 0.0001, "max_clipped_fraction": 0.01, "min_in_band_rms_ratio": 0.02},
+  "training": {
+    "seed": 20261221, "batch_size": 8, "crop_sec": 8.0, "level_db": [-10, 10], "manikin_fraction": 0.25,
+    "steps": 30000, "warmup_steps": 500, "learning_rate": 0.001, "final_learning_rate": 0.00001,
+    "weight_decay": 0.0001, "clip_norm": 5.0, "validate_every": 3000,
+    "loss": "negative SI-SDR plus 5 x RMS-normalised L1 on heart and lung"
+  },
+  "versions": {
+    "small": {"profile": "stethofuse-convtasnet-4k-small-v1", "random_eq_db": 0},
+    "large": {"profile": "stethofuse-convtasnet-4k-v1", "random_eq_db": 0},
+    "third": {"profile": "that of the better of small and large", "random_eq_db": 6, "steps": 60000, "only_if": "neither small nor large passes validation"}
+  },
+  "evaluation": {
+    "seed": 1, "max_pairs": 100, "max_sec": 15.0, "levels_db": [-5, 0, 5], "bootstrap": 2000,
+    "pairing": "one recording per patient, heart and lung patients paired at random",
+    "scoring": "SI-SDR in dB; every method's outputs and the references are limited to the declared bands",
+    "selection": "highest mean of heart and lung validation score, over checkpoints and versions",
+    "final_test_rule": "opened once, for the selected checkpoint only, and only if it passes the validation marks"
+  },
+  "pass_marks": {
+    "mean_gain_over_filter_db": 3.0,
+    "each_source_gain_over_filter_db": 1.5,
+    "must_beat": "penn",
+    "manikin_max_loss_per_source_db": 0.5
+  }
+}
