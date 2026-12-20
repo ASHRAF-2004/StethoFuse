@@ -1,0 +1,106 @@
+{
+  "config_sha256": "6dd6dbee07ed00807c08e5545386b255735b01f5249fc3ef7e029074dc22801f",
+  "stores": {
+    "validation-heart": {
+      "heart_regurgitation": {
+        "recordings": 379,
+        "subjects": 98,
+        "hours": 2.13,
+        "rejected": {
+          "silent or invalid": 1,
+          "duplicate": 17,
+          "too short": 3
+        }
+      }
+    },
+    "validation-lung": {
+      "icbhi": {
+        "recordings": 849,
+        "subjects": 126,
+        "hours": 4.9,
+        "rejected": {
+          "clipped": 70,
+          "too short": 1
+        }
+      }
+    },
+    "train-heart": {
+      "circor": {
+        "recordings": 3105,
+        "subjects": 935,
+        "hours": 19.87,
+        "rejected": {
+          "too short": 32,
+          "clipped": 26
+        }
+      },
+      "physionet2016": {
+        "recordings": 3217,
+        "subjects": 3217,
+        "hours": 20.15,
+        "rejected": {
+          "too short": 18,
+          "clipped": 5
+        }
+      }
+    },
+    "train-lung": {
+      "sprsound": {
+        "recordings": 6268,
+        "subjects": 853,
+        "hours": 20.09,
+        "rejected": {
+          "duplicate": 1,
+          "too short": 68
+        }
+      },
+      "bracets": {
+        "recordings": 1081,
+        "subjects": 78,
+        "hours": 7.14,
+        "rejected": {
+          "too short": 4,
+          "duplicate": 12
+        }
+      },
+      "respiratorydatabase_tr": {
+        "recordings": 504,
+        "subjects": 42,
+        "hours": 3.04,
+        "rejected": {}
+      }
+    },
+    "manikin_monitor-heart": {
+      "hls_cmds": {
+        "recordings": 9,
+        "subjects": 9,
+        "hours": 0.04,
+        "rejected": {}
+      }
+    },
+    "manikin_monitor-lung": {
+      "hls_cmds": {
+        "recordings": 5,
+        "subjects": 5,
+        "hours": 0.02,
+        "rejected": {}
+      }
+    },
+    "manikin_train-heart": {
+      "hls_cmds": {
+        "recordings": 36,
+        "subjects": 36,
+        "hours": 0.15,
+        "rejected": {}
+      }
+    },
+    "manikin_train-lung": {
+      "hls_cmds": {
+        "recordings": 36,
+        "subjects": 36,
+        "hours": 0.15,
+        "rejected": {}
+      }
+    }
+  }
+}
