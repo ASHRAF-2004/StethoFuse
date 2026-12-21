@@ -130,6 +130,20 @@ bounded operator/synthetic acceptance. No command invokes a training or
 evaluation runner. Local Git provenance reports HEAD and worktree-dirty state;
 container provenance uses the reviewed build's `STETHOFUSE_CODE_GIT_SHA`.
 
+## PENN separator
+
+`STETHOFUSE_SEPARATOR=penn` (the default in `compose.ml.yaml`) makes the API and
+the worker use PENN (Wang et al., 2026;
+https://github.com/HsiWu/PENN-for-chest-sound-separation) instead of the
+Conv-TasNet checkpoint. Set the same value for both, because jobs are stored per
+model version. PENN's files are not in this repository. Copy `Module.py` and
+`model-Dual_Trans_Decoder-False-False-False-250Hz-60Hz` (from the authors'
+`models.zip`) into `<runtime root>/models/penn/`; the worker refuses to start
+unless their SHA-256 hashes equal those in `app/m1/ml_contract.py`. Outputs are
+limited to heart below 250 Hz and lung 60-1200 Hz, the bands PENN was measured
+with. To roll back, set `STETHOFUSE_SEPARATOR=convtasnet` for both services;
+recordings separated with PENN then show as not yet separated for the old model.
+
 ## Production service configuration (deployed 29 September 2026)
 
 The existing service manager is Docker Compose, not a new systemd ML service.

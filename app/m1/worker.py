@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from .config import PROJECT_ROOT, Settings
-from .ml_contract import ProcessingError, WORKER_VERSION
+from .ml_contract import SEPARATOR, ProcessingError, WORKER_VERSION
 from .store import M1Store
 
 
@@ -32,9 +32,9 @@ def code_identity():
 
 
 class Worker:
-    def __init__(self, settings: Settings, checkpoint: Path, specification: Path):
+    def __init__(self, settings: Settings, checkpoint: Path | None, specification: Path, penn: Path | None = None):
         settings.validate()
-        self.settings, self.checkpoint, self.specification = settings, checkpoint, specification
+        self.settings, self.checkpoint, self.specification, self.penn = settings, checkpoint, specification, penn
         self.store = M1Store(settings.database)
         self.lock_fd = None
         self.separator = None
@@ -57,8 +57,12 @@ class Worker:
             self.store.initialize()
             self.code_sha, self.code_dirty = code_identity()
             # Import PyTorch only in this dedicated worker process.
-            from .frozen_model import FrozenSeparator
-            self.separator = FrozenSeparator(self.checkpoint, self.specification)
+            if self.penn:
+                from .penn_model import PennSeparator
+                self.separator = PennSeparator(self.penn)
+            else:
+                from .frozen_model import FrozenSeparator
+                self.separator = FrozenSeparator(self.checkpoint, self.specification)
             if self.settings.analysis_enabled:
                 from .analysis_engine import AnalysisEngine
                 try:
@@ -244,7 +248,9 @@ def main():
     settings = Settings.from_environment()
     checkpoint = os.environ.get("STETHOFUSE_MODEL_CHECKPOINT")
     specification = Path(os.environ.get("STETHOFUSE_SEPARATOR_SPEC", PROJECT_ROOT / "research/configs/final_separator_v2.json"))
-    if settings is None or not checkpoint or not Path(checkpoint).is_absolute():
+    penn = os.environ.get("STETHOFUSE_PENN_DIR") if SEPARATOR == "penn" else None
+    model = penn if SEPARATOR == "penn" else checkpoint
+    if settings is None or not model or not Path(model).is_absolute():
         raise SystemExit("worker_configuration_missing")
     stop = False
 
@@ -255,7 +261,7 @@ def main():
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
     try:
-        with Worker(settings, Path(checkpoint), specification) as worker:
+        with Worker(settings, None if penn else Path(checkpoint), specification, Path(penn) if penn else None) as worker:
             print(json.dumps({"status": "ready", "model_load_seconds": worker.separator.load_seconds, "worker_version": WORKER_VERSION}), flush=True)
             while not stop:
                 result = worker.run_once()

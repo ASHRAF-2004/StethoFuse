@@ -18,7 +18,7 @@ from app.ml.audio_utils import _decode_pcm
 from app.ml.ensemble_v1 import canonicalize, PREPROCESSING_VERSION
 from app.ml.stethofuse_tcn import StethoFuseConvTasNet
 from .config import PROJECT_ROOT
-from .ml_contract import (ARCHITECTURE_VERSION, CHECKPOINT_SHA256, MODEL_VERSION,
+from .ml_contract import (ARCHITECTURE_VERSION, CHECKPOINT_SHA256, CONVTASNET_MODEL_VERSION as MODEL_VERSION,
                           PARAMETER_COUNT, SPEC_SHA256, ProcessingError)
 
 
