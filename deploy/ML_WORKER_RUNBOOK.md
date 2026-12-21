@@ -141,7 +141,8 @@ model version. PENN's files are not in this repository. Copy `Module.py` and
 `models.zip`) into `<runtime root>/models/penn/`; the worker refuses to start
 unless their SHA-256 hashes equal those in `app/m1/ml_contract.py`. Outputs are
 limited to heart below 250 Hz and lung 60-1200 Hz, the bands PENN was measured
-with. To roll back, set `STETHOFUSE_SEPARATOR=convtasnet` for both services;
+with; the lung output is an equal mix of PENN's lung and the band-filtered
+recording. To roll back, set `STETHOFUSE_SEPARATOR=convtasnet` for both services;
 recordings separated with PENN then show as not yet separated for the old model.
 
 ## Production service configuration (deployed 29 September 2026)
