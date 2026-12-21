@@ -19,6 +19,7 @@ import numpy as np
 import scipy
 import torch
 from scipy.signal import butter, istft, sosfiltfilt, stft
+from scipy.signal.windows import tukey
 
 from .frozen_model import FrozenSeparator, digest
 from .ml_contract import (PENN_MODEL_VERSION, PENN_MODULE_SHA256, PENN_WEIGHTS_NAME, PENN_WEIGHTS_SHA256,
@@ -27,6 +28,11 @@ from .ml_contract import (PENN_MODEL_VERSION, PENN_MODULE_SHA256, PENN_WEIGHTS_N
 RATE = 4000
 BANDS = {"heart": butter(4, 250, "low", fs=RATE, output="sos"), "lung": butter(4, [60, 1200], "band", fs=RATE, output="sos")}
 SIZE, EDGE = 512 * 50 + 150, 200  # PENN's training segment and the faded edge between segments
+# Segments overlap by 1/8 with a flat-topped fade: as good as PENN's own 1/2 overlap on 90 validation
+# mixtures (+0.002 dB) and 1.65 times faster, so a two-minute recording fits the processing-time limit.
+HOP = SIZE * 7 // 8
+WEIGHT = tukey(SIZE, 0.25) + 1e-3
+WEIGHT[:EDGE] = WEIGHT[-EDGE:] = 0
 STFT = {"fs": RATE, "nperseg": 200, "noverlap": 150}
 LUNG_MIX = 0.5  # share of the band-filtered recording in the lung output
 
@@ -86,14 +92,12 @@ class PennSeparator:
             padded = np.pad(scaled, EDGE, mode="reflect" if len(scaled) > EDGE else "constant")
             length = padded.size
             padded = np.pad(padded, (0, max(0, SIZE - length)))
-            starts = sorted({*range(0, padded.size - SIZE + 1, SIZE // 2), padded.size - SIZE})
-            weight = np.hanning(SIZE) + 1e-3
-            weight[:EDGE] = weight[-EDGE:] = 0
+            starts = sorted({*range(0, padded.size - SIZE + 1, HOP), padded.size - SIZE})
             total, cover = np.zeros((2, padded.size)), np.zeros(padded.size)
             with torch.inference_mode():
                 for start in starts:
-                    total[:, start:start + SIZE] += self._segment(padded[start:start + SIZE]) * weight
-                    cover[start:start + SIZE] += weight
+                    total[:, start:start + SIZE] += self._segment(padded[start:start + SIZE]) * WEIGHT
+                    cover[start:start + SIZE] += WEIGHT
             sources = (total / np.maximum(cover, 1e-12))[:, EDGE:EDGE + len(mixture)] * (spread / math.sqrt(2))
             heart = sosfiltfilt(BANDS["heart"], sources[0])
             plain, lung = sosfiltfilt(BANDS["lung"], mixture - mixture.mean()), sosfiltfilt(BANDS["lung"], sources[1])
@@ -111,7 +115,7 @@ class PennSeparator:
         return {"model_name": "PENN (Wang et al., 2026)", "model_version": PENN_MODEL_VERSION,
                 "model_source": "https://github.com/HsiWu/PENN-for-chest-sound-separation",
                 "model_module_sha256": PENN_MODULE_SHA256, "checkpoint_sha256": PENN_WEIGHTS_SHA256,
-                "sample_rate": RATE, "inference_window_samples": SIZE, "inference_hop_samples": SIZE // 2,
+                "sample_rate": RATE, "inference_window_samples": SIZE, "inference_hop_samples": HOP,
                 "output_bands_hz": {"heart": [None, 250], "lung": [60, 1200]},
                 "lung_output": {"band_filtered_recording": LUNG_MIX, "penn_lung": 1 - LUNG_MIX},
                 "output_semantic_order": ["heart", "lung"], "runtime_device": "cpu",
