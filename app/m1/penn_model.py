@@ -2,7 +2,8 @@
 
 Source: https://github.com/HsiWu/PENN-for-chest-sound-separation. Its Module.py and weight file are kept on the
 server (STETHOFUSE_PENN_DIR), not in this repository. The outputs are limited to the bands the method was
-tested with (heart below 250 Hz, lung 60-1200 Hz), so the app runs what was measured.
+tested with (heart below 250 Hz, lung 60-1200 Hz). The lung output is an equal mix of PENN's lung and the
+band-filtered recording: on patient recordings this mix scored higher than either alone (mix test, 21 Dec 2026).
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ RATE = 4000
 BANDS = {"heart": butter(4, 250, "low", fs=RATE, output="sos"), "lung": butter(4, [60, 1200], "band", fs=RATE, output="sos")}
 SIZE, EDGE = 512 * 50 + 150, 200  # PENN's training segment and the faded edge between segments
 STFT = {"fs": RATE, "nperseg": 200, "noverlap": 150}
+LUNG_MIX = 0.5  # share of the band-filtered recording in the lung output
 
 
 class PennSeparator:
@@ -93,8 +95,12 @@ class PennSeparator:
                     total[:, start:start + SIZE] += self._segment(padded[start:start + SIZE]) * weight
                     cover[start:start + SIZE] += weight
             sources = (total / np.maximum(cover, 1e-12))[:, EDGE:EDGE + len(mixture)] * (spread / math.sqrt(2))
-            output = np.stack([sosfiltfilt(BANDS[name], source) for name, source in zip(("heart", "lung"), sources)])
-            output = output.astype(np.float32)
+            heart = sosfiltfilt(BANDS["heart"], sources[0])
+            plain, lung = sosfiltfilt(BANDS["lung"], mixture - mixture.mean()), sosfiltfilt(BANDS["lung"], sources[1])
+            size = np.linalg.norm(lung)
+            # Equal weights on unit-length signals, at the band-filtered recording's level.
+            lung = LUNG_MIX * plain + (1 - LUNG_MIX) * lung * (np.linalg.norm(plain) / size) if size > 0 else plain
+            output = np.stack([heart, lung]).astype(np.float32)
             if output.shape != (2, len(mixture)) or not np.isfinite(output).all():
                 raise ValueError("Invalid output")
         except Exception:
@@ -107,6 +113,7 @@ class PennSeparator:
                 "model_module_sha256": PENN_MODULE_SHA256, "checkpoint_sha256": PENN_WEIGHTS_SHA256,
                 "sample_rate": RATE, "inference_window_samples": SIZE, "inference_hop_samples": SIZE // 2,
                 "output_bands_hz": {"heart": [None, 250], "lung": [60, 1200]},
+                "lung_output": {"band_filtered_recording": LUNG_MIX, "penn_lung": 1 - LUNG_MIX},
                 "output_semantic_order": ["heart", "lung"], "runtime_device": "cpu",
                 "output_format": "WAV IEEE float32 little-endian; mono; 4000 Hz; input scale; no clipping",
                 "environment": self.environment}
