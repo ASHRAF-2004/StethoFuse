@@ -60,11 +60,14 @@ no exception text, source samples or filesystem paths are exposed.
 Result DTO: `{id,recording_id,job_id,created_at,method_label,provenance,resources,is_owner}`; `resources`
 uses the same resource shape. Metadata never claims a measured score not actually stored.
 
-The selected worker is exclusively frozen T8 v2, CPU, 171,313 parameters. There
-is no user-selectable algorithm or automatic alternative. It writes 4-kHz mono
+The worker uses PENN on the CPU. There
+is no user-selectable algorithm or automatic alternative. `GET /auth/me` returns the
+current model as `capabilities.separator_version`; a job with another `model_version`
+was made by an earlier model, and a new `POST /recordings/{id}/jobs` adds a result
+from the current one. It writes 4-kHz mono
 IEEE float32 WAVs without clipping/independent output normalization. Heart and
 lung each use the existing `GET/HEAD /media/{resource_id}` protection and range
-handling. Provenance includes model/spec/checkpoint/code hashes, input/output
+handling. Provenance includes model/checkpoint/code hashes, input/output
 hashes, preprocessing, sample count, fixed inference contract, environment,
 runtime, worker version/attempt and timestamps. See
 [local integration evidence](LOCAL_ML_INTEGRATION.md) and

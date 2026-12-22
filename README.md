@@ -28,7 +28,7 @@
 ## What you can do
 
 - **Record or upload.** Capture microphone audio in a supported browser, or upload a PCM WAV recording up to 25 MiB. Preview before saving.
-- **Separate and compare.** Queue the frozen CPU model, keep the original unchanged, and compare aligned heart and lung outputs with waveforms.
+- **Separate and compare.** The PENN neural network separates heart and lung sounds on the server. The original stays unchanged, and you compare the aligned tracks with waveforms. [How the separation works](#how-the-separation-works).
 - **Review findings and export a report.** Automatic acoustic-analysis preview adds heart/lung sound candidates, uncertainty and listening intervals after separation. Download a private English/Arabic HTML report, or print it to PDF. [Behavior and validation limits](docs/ACOUSTIC_ANALYSIS.md).
 - **Keep a private library.** Recordings, processing history, settings and notifications belong to an authenticated account.
 - **Invite a second pair of ears.** Grant an analyst access to a specific resource, receive a review, and revoke access when needed.
@@ -78,7 +78,7 @@ npm run build
 npm run preview
 ```
 
-The frontend uses same-origin `/api`. Vite can proxy it to an explicitly configured loopback API during development. Private recordings and model weights are **not distributed in Git**. Model execution requires the qualified frozen model and worker configuration; the UI demo does not simulate scientific results.
+The frontend uses same-origin `/api`. Vite can proxy it to an explicitly configured loopback API during development. Private recordings and model weights are **not distributed in Git**. The worker needs the PENN files, which are not in this repository: see the [ML worker runbook](deploy/ML_WORKER_RUNBOOK.md#penn-separator). The UI demo does not simulate scientific results.
 
 ## How it works
 
@@ -88,12 +88,32 @@ flowchart LR
     Browser --> Auth[Firebase Authentication]
     API --> DB[(SQLite: accounts, grants, jobs)]
     API --> Files[Private recordings and outputs]
-    Worker[Frozen CPU ML worker] --> DB
+    Worker[CPU worker] --> DB
     Worker --> Files
+    Worker --> PENN[PENN: heart and lung separation]
+    Worker --> Findings[Heart and lung sound analysis]
     API -->|Authorized media only| Browser
 ```
 
 The API checks the signed identity and its current provider state, then applies account status, role, ownership and resource-specific grants. Public assets can be cached; private API responses, identity state and protected media stay outside the public cache. See [ARCHITECTURE.md](ARCHITECTURE.md) for the complete boundaries.
+
+### How the separation works
+
+1. The worker converts the recording to mono at 4 kHz. The original file is never changed.
+2. [PENN](https://github.com/HsiWu/PENN-for-chest-sound-separation) (Wang et al., 2026) estimates the heart and the lung sound in overlapping 6.4-second segments.
+3. **Heart track:** PENN's heart output, kept below 250 Hz.
+4. **Lung track:** an equal mix of PENN's lung output and the filtered recording, both limited to 60-1200 Hz.
+5. The worker saves both tracks with the model version, file hashes and processing time. Acoustic analysis follows.
+
+The method was compared with a plain band filter on mixtures of real patient heart and lung sounds. The score is the average gain in SI-SDR, in decibels; higher is better.
+
+| Method | Heart | Lung |
+| --- | ---: | ---: |
+| Band filter only | 0.01 | 2.40 |
+| PENN only | 0.02 | 2.65 |
+| **StethoFuse: PENN with the lung mix** | **0.02** | **4.43** |
+
+On 100 test mixtures, the gain over the band filter, averaged over heart and lung, was 0.98 dB (95% interval 0.76 to 1.19). The gain is in the lung track. For the heart track, PENN and the band filter score the same. The mixtures were made from separate recordings, so results on a real chest recording can differ. These numbers do not measure diagnosis.
 
 ### The listening owl
 
@@ -134,6 +154,6 @@ Production releases use the owner's guarded tooling: **build → qualify → pre
 
 **Machine Learning-Based System for Cardiopulmonary Sound Separation** — an academic research application by **Ashraf Ali Hussain Al-Saloul / أشرف علي حسين الصلول**.
 
-No project-wide open-source license has been declared. Public visibility does not grant a license to redistribute the code, artwork, datasets or model weights. Third-party software, fonts and datasets retain their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+No project-wide open-source license has been declared. Public visibility does not grant a license to redistribute the code, artwork, datasets or model weights. Heart and lung separation uses PENN by Wang, Yang, Gao and colleagues (IEEE Journal of Biomedical and Health Informatics, 2026); StethoFuse is not affiliated with the authors. Third-party software, fonts and datasets retain their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <div align="center"><sub>© 2026 Designed and developed by Ashraf Ali Hussain Al-Saloul</sub></div>

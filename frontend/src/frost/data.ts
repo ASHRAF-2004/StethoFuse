@@ -71,8 +71,9 @@ export function useLibrary() {
     return()=>{controller.abort();clearTimeout(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
   },[api,revision]);
   const collection=response?.client===api?response.value:null;
-  const jobs=new Map(collection?.jobs.map(job=>[job.recording_id,job]));
-  const results=new Map(collection?.results.map(result=>[result.recording_id,result]));
+  // The API lists newest first; the last entry wins in a Map, so reverse to keep the newest per recording.
+  const jobs=new Map(collection?.jobs.map(job=>[job.recording_id,job] as const).reverse());
+  const results=new Map(collection?.results.map(result=>[result.recording_id,result] as const).reverse());
   const items:LibraryItem[]=collection?.recordings.map(recording=>{
     const job=jobs.get(recording.id),result=results.get(recording.id);
     // An exact-audio recipient has no right to owner-only job state.

@@ -17,6 +17,7 @@ from starlette.datastructures import UploadFile
 from app.access_foundation import AccessDenied, AuthenticationDenied, DisabledVerifier, Role, Status
 from app.access_foundation.identity import EmailVerificationRequired, ProviderAccountDisabled, ProviderUnavailable
 from .config import PROJECT_ROOT, Settings
+from .ml_contract import MODEL_VERSION
 from .media import BodyLimitMiddleware, byte_range, failure, open_authorized_media, persist_upload
 from .provider import configured_verifier
 from .store import M1Store
@@ -104,7 +105,7 @@ def envelope(user, separation=False, deletion=False, analysis=False):
         "profile_avatar": True, "account_metadata_export": True,
         "account_deletion": deletion,
         "in_app_notifications": True,
-        "analysis": analysis,
+        "analysis": analysis, "separator_version": MODEL_VERSION,
     }}
 
 

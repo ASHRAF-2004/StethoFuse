@@ -20,44 +20,46 @@
     ]
   },
   "model": {
-    "model_name": "Compact Conv-TasNet",
-    "model_version": "stethofuse-tcn-small-hls-refit-waveform-v2",
-    "architecture_version": "stethofuse-convtasnet-4k-small-v1",
-    "parameter_count": 171313,
-    "checkpoint_sha256": "1f7e549ba53240bc085221e4eed1f935bb7c330e9a66cfab4c183c8f096c2658",
-    "separator_spec_sha256": "2573ae06b11aafc595a4cdb179e3ab0c9f7fbe37859863dcd36a5d8c70210b1b",
+    "model_name": "PENN (Wang et al., 2026)",
+    "model_version": "penn-250hz-60hz-lung-mix-0.5-v1",
+    "model_source": "https://github.com/HsiWu/PENN-for-chest-sound-separation",
+    "model_module_sha256": "dd40bfe0297e0d89f4cb214272730bd7fc6cac319dda571590121a95e8b781a4",
+    "checkpoint_sha256": "75229d1283b8f1c8c3ecb6b9f1abfe9a234c0b7d8fe25ae1c26342114c8c5c05",
     "sample_rate": 4000,
-    "inference_window_samples": 40000,
-    "inference_window_seconds": 10,
-    "inference_hop_samples": 32000,
-    "inference_hop_seconds": 8,
-    "inference_overlap_samples": 8000,
-    "inference_overlap_seconds": 2,
+    "inference_window_samples": 25750,
+    "inference_hop_samples": 22531,
+    "output_bands_hz": {
+      "heart": [
+        null,
+        250
+      ],
+      "lung": [
+        60,
+        1200
+      ]
+    },
+    "lung_output": {
+      "band_filtered_recording": 0.5,
+      "penn_lung": 0.5
+    },
     "output_semantic_order": [
       "heart",
       "lung"
     ],
-    "mixture_consistency_version": "equal-residual-per-window-v1",
-    "amplitude_convention": "one whole-record mixture peak shared across both outputs and all windows; normalize input by peak and restore outputs by same peak; no clipping or independent output normalization",
-    "padding": "right zero-pad incomplete last window, then trim exactly to original length",
-    "projection": false,
-    "ensemble": null,
     "runtime_device": "cpu",
-    "output_format": "WAV IEEE float32 little-endian; mono; 4000 Hz; no clipping or output normalization",
+    "output_format": "WAV IEEE float32 little-endian; mono; 4000 Hz; input scale; no clipping",
     "environment": {
       "python": "3.14.4",
       "torch": "2.11.0+cpu",
-      "torchaudio": "2.11.0+cpu",
       "numpy": "2.4.4",
       "scipy": "1.17.0",
       "device": "cpu"
     }
   },
-  "production_preservation": "PASS",
   "excerpt": {
     "start_seconds": 3,
     "end_seconds": 11,
-    "reason": "Fixed central excerpt excludes the initial handling transient. No source-specific normalization or filtering. Both model tracks are the same aligned excerpt of the frozen full-recording inference."
+    "reason": "Fixed central excerpt excludes the initial handling transient. No source-specific normalization. Both model tracks are the same aligned excerpt of one inference over the full recording with the application's PENN separator, including its published output bands and lung mix."
   },
   "demonstration_only": true,
   "independent_test": false,
@@ -72,22 +74,22 @@
       "peak": 0.177093505859375
     },
     "heart": {
-      "sha256": "e41bfca375f093f66128a19213c6d89069e543150b24500bc9bd541e116b0a8e",
+      "sha256": "4b7df4a52e29ea9ef47904af1992d9fd9e8499d6671e0b09fd64e0e1c5f530ba",
       "samples": 32000,
       "rate": 4000,
       "encoding": 3,
       "bits": 32,
-      "bytes": 128056,
-      "peak": 0.14703737199306488
+      "bytes": 128058,
+      "peak": 0.1190849021077156
     },
     "lung": {
-      "sha256": "194b1bd07a81c31495ce341b4efef405540cfd726fb832d96450defe8325f7a1",
+      "sha256": "349977c1230da69ebc52752a48a95133324d95dcba5c5bad68de4f61cc851899",
       "samples": 32000,
       "rate": 4000,
       "encoding": 3,
       "bits": 32,
-      "bytes": 128056,
-      "peak": 0.060137540102005005
+      "bytes": 128058,
+      "peak": 0.1160491555929184
     }
   }
 }

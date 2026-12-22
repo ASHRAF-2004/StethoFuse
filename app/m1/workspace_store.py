@@ -5,7 +5,6 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from app.access_foundation import AccessDenied
-from .ml_contract import MODEL_VERSION
 
 
 class WorkspaceStore:
@@ -60,10 +59,11 @@ class WorkspaceStore:
             own = (
                 "WITH own AS (SELECT o.created_at,d.duration_sec,j.status,j.completed_at "
                 "FROM af_recordings o JOIN m1_recording_data d ON d.recording_id=o.id "
-                "LEFT JOIN m1_jobs j ON j.recording_id=o.id AND j.model_version=? "
-                "WHERE o.owner_id=?) "
+                # One job per recording, whichever model made it; a saved result wins, as in the Library.
+                "LEFT JOIN m1_jobs j ON j.id=(SELECT id FROM m1_jobs WHERE recording_id=o.id "
+                "ORDER BY status='succeeded' DESC,created_at DESC,id LIMIT 1) WHERE o.owner_id=?) "
             )
-            values = (MODEL_VERSION, actor["id"])
+            values = (actor["id"],)
             row = db.execute(own +
                 "SELECT COUNT(*) AS total,COALESCE(SUM(duration_sec),0) AS recorded_seconds,"
                 "COALESCE(SUM(status IS NULL),0) AS recorded,"

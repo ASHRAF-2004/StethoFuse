@@ -1,6 +1,6 @@
 # Current StethoFuse architecture
 
-Updated 2 November 2026. This document describes the React/API/worker
+Updated 22 December 2026. This document describes the React/API/worker
 system. The original template-based prototype remains historical source; it is
 not the current production interface.
 
@@ -24,7 +24,7 @@ snowy pointer-following owl is preserved with the same textures, meshes and
 connected-neck renderer, anchored to the listening desk. No flight sequence is
 active. Arabic mirrors the owl artwork and pointer yaw together. A lazily loaded
 eight-second HLS-CMDS development recording demonstrates track selection with
-aligned outputs from the unchanged frozen separator. Public attribution and
+aligned outputs from PENN, the separator the application uses. Public attribution and
 provenance identify the manikin source and demonstration-only status. Public,
 account and role pages share white/charcoal/mint
 tokens, logical layouts and persistent English/Arabic language controls. Document
@@ -123,15 +123,17 @@ historical directory name does not select an obsolete production theme.
 2. The API validates and stores the original privately with an immutable resource
    identity and metadata. The original is not replaced by processing output.
 3. Separate creates a durable queued job. The single production worker owns its
-   worker lock, reads only its queue, canonicalizes audio and runs the frozen
-   CPU separator. The API does not spawn inference inside a request.
+   worker lock, reads only its queue, canonicalizes audio and runs the PENN
+   separator on the CPU. The API does not spawn inference inside a request.
 4. Heart and lung outputs become independently protected WAV resources, linked
    to their source, job, model version and processing provenance.
 5. Users compare tracks, inspect waveforms and share explicitly. Review requires
    an assigned analyst and an explicitly scoped original/result. Role alone
    does not grant another account's audio. Revocation is enforced by the API.
 
-The frozen v2 checkpoint, specification and original worker image are unchanged.
+PENN's files are read-only on the server and hash-checked at start; see
+[ARCHITECTURE.md](../ARCHITECTURE.md#heart-and-lung-separation). The earlier v2
+checkpoint and specification stay unchanged for rollback.
 T9 remains consumed held-out evidence and is never used for design or QA audio.
 New acceptance generates synthetic PCM in temporary storage. Valid pipeline
 output is not evidence of clinical accuracy or a diagnostic claim.
@@ -152,7 +154,7 @@ Real disposable Firebase registration/sign-in and the verification gate are
 checked separately from isolated role/API tests. Staff/analyst/admin screenshots
 use fictional test identities and responses from an actual temporary API database;
 they do not certify a production privileged-account login. A separate isolated
-worker test runs real frozen-model inference on generated PCM, verifies finite
+worker test runs real model inference on generated PCM, verifies finite
 4-kHz heart/lung outputs, protects the original and checks production preservation.
 Google configuration/authorized origin can be checked without completing consent.
 Inbox delivery, clinical suitability and real-device audio quality are not
