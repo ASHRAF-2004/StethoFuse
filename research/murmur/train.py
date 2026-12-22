@@ -1,4 +1,4 @@
-"""Patient-wise cross-validation of one candidate on training patients. usage: train NAME INPUT EXTRA FOLD
+"""Patient-wise cross-validation of one candidate on training patients. usage: train NAME-INPUT-EXTRA ...
 NAME small_cnn|cnn14, INPUT original|heart, EXTRA none|physionet. The number of epochs is fixed before the run."""
 from __future__ import annotations
 
@@ -148,5 +148,9 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
 
 
 if __name__ == "__main__":
-    out = run(sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]))
-    print({k: v for k, v in out.items() if k not in ("rows", "physionet")})
+    for spec in sys.argv[1:]:
+        candidate, track, more = spec.split("-")
+        for number in range(CONFIG["patients"]["folds"]):
+            if not (WORK / "runs" / spec / f"fold{number}.json").exists():
+                out = run(candidate, track, more, number)
+                print({k: v for k, v in out.items() if k not in ("rows", "physionet")}, flush=True)
