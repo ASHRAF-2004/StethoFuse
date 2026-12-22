@@ -17,6 +17,25 @@ def require_recent_sign_in(identity):
 
 
 class AccountLifecycleStore:
+    @staticmethod
+    def _is_processing(db,user_id):
+        own="SELECT id FROM af_recordings WHERE owner_id=?"
+        return bool(db.execute(f"SELECT 1 FROM m1_jobs WHERE recording_id IN ({own}) AND status='processing' LIMIT 1",(user_id,)).fetchone()
+                    or db.execute(f"SELECT 1 FROM m1_results WHERE recording_id IN ({own}) AND "
+                                  "json_extract(provenance_json,'$.analysis.status')='processing' LIMIT 1",(user_id,)).fetchone())
+
+    def _journal_deletion(self,db,user_id):
+        """Close access and save the exact files to remove, in the caller's transaction."""
+        files=[row[0] for row in db.execute("SELECT f.relative_path FROM m1_files f JOIN af_resources r ON r.id=f.resource_id WHERE r.recording_id IN (SELECT id FROM af_recordings WHERE owner_id=?)",(user_id,))]
+        if any(not re.fullmatch(r"[0-9a-f]{32}\.(wav|png)",name) for name in files):
+            raise failure(503,"deletion_unavailable","Private storage needs operator verification before deletion.")
+        settings=self._settings(db,user_id)
+        settings["account_lifecycle"]={"state":"requested","requested_at":int(time.time()),"files":files,"provider_deleted":False}
+        self._save_settings(db,user_id,settings)
+        db.execute("UPDATE af_users SET status='disabled',updated_at=? WHERE id=?",(int(time.time()),user_id))
+        db.execute("UPDATE af_grants SET status='revoked',revoked_at=? WHERE (grantor_id=? OR recipient_id=?) AND status='active'",(int(time.time()),user_id,user_id))
+        self._audit(db,user_id,"account.deletion_requested",user_id)
+
     def request_account_deletion(self,identity,confirmed_reference):
         require_recent_sign_in(identity)
         with self._connection(write=True) as db:
@@ -25,21 +44,9 @@ class AccountLifecycleStore:
                 raise failure(409,"account_confirmation_mismatch","Confirm the current account reference.")
             if actor["role"]=="admin" and db.execute("SELECT COUNT(*) FROM af_users WHERE role='admin' AND status='active' AND email_verified=1").fetchone()[0]<=1:
                 raise AccessDenied("The last active administrator cannot be removed.")
-            own="SELECT id FROM af_recordings WHERE owner_id=?"
-            if db.execute(f"SELECT 1 FROM m1_jobs WHERE recording_id IN ({own}) AND status='processing' LIMIT 1",(actor["id"],)).fetchone():
-                raise failure(409,"processing_in_progress","Wait for your current processing job to finish before deleting the account.")
-            if db.execute(f"SELECT 1 FROM m1_results WHERE recording_id IN ({own}) AND "
-                          "json_extract(provenance_json,'$.analysis.status')='processing' LIMIT 1",(actor["id"],)).fetchone():
-                raise failure(409,"processing_in_progress","Wait for your current analysis to finish before deleting the account.")
-            files=[row[0] for row in db.execute(f"SELECT f.relative_path FROM m1_files f JOIN af_resources r ON r.id=f.resource_id WHERE r.recording_id IN ({own})",(actor["id"],))]
-            if any(not re.fullmatch(r"[0-9a-f]{32}\.(wav|png)",name) for name in files):
-                raise failure(503,"deletion_unavailable","Private storage needs operator verification before deletion.")
-            settings=self._settings(db,actor["id"])
-            settings["account_lifecycle"]={"state":"requested","requested_at":int(time.time()),"files":files,"provider_deleted":False}
-            self._save_settings(db,actor["id"],settings)
-            db.execute("UPDATE af_users SET status='disabled',updated_at=? WHERE id=?",(int(time.time()),actor["id"]))
-            db.execute("UPDATE af_grants SET status='revoked',revoked_at=? WHERE (grantor_id=? OR recipient_id=?) AND status='active'",(int(time.time()),actor["id"],actor["id"]))
-            self._audit(db,actor["id"],"account.deletion_requested",actor["id"])
+            if self._is_processing(db,actor["id"]):
+                raise failure(409,"processing_in_progress","Wait for your current processing to finish before deleting the account.")
+            self._journal_deletion(db,actor["id"])
             return actor["id"]
 
     def pending_account_deletions(self):

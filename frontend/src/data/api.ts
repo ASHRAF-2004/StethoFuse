@@ -7,6 +7,7 @@ type TokenSource = (force?: boolean) => Promise<string>;
 type FeedbackPage = {limit:number;offset?:number};
 const messages: Record<string, string> = {
   email_verification_required: 'Verify your email before opening the workspace.',
+  guest_recording_limit: 'A guest can save 3 recordings. Create an account to save more.',
   account_disabled: 'This account is restricted. Contact the project owner.',
   forbidden: 'You do not have permission for this action or resource.',
   account_missing: 'Your application account has not been synchronized. Retry sign-in.',

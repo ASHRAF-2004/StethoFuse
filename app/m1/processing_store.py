@@ -53,7 +53,9 @@ class ProcessingStore:
     def claim_job(self):
         with self._connection(write=True) as db:
             row = db.execute("SELECT * FROM m1_jobs WHERE status='queued' AND model_version=? "
-                             "ORDER BY created_at,id LIMIT 1", (MODEL_VERSION,)).fetchone()
+                             # Registered people first: guests must not make them wait.
+                             "ORDER BY requester_id IN (SELECT id FROM af_users WHERE provider_uid LIKE 'guest:%'),"
+                             "created_at,id LIMIT 1", (MODEL_VERSION,)).fetchone()
             if row is None:
                 return None
             job = dict(row)

@@ -1,6 +1,6 @@
 # M1 local API contract
 
-Canonical base `/api`. Bearer Firebase ID token on every non-public call. No query-string
+Canonical base `/api`. Bearer Firebase ID token (or guest token, below) on every non-public call. No query-string
 tokens, client roles/owner IDs, email-based admin switch or fixture fallback. This document
 defines the implementation contract; final route/tests/live evidence is in M1_ROUTE_AUDIT.md.
 
@@ -23,6 +23,15 @@ Canonical roles: `healthcare_staff`, `audio_analyst`, `admin`. Status: `active`,
 `disabled`. Verification is separate; an unverified identity cannot sync or access protected
 data. Firebase controls registration/sign-in/sign-out, Google, verification and recovery.
 The server does not create or store passwords. No bootstrap HTTP endpoint exists.
+
+## Guest access
+
+- `POST /guest` with `{}`, no token: `201` with two temporary accounts, `{ "accounts": { "healthcare_staff":
+  { "uid", "token" }, "audio_analyst": { "uid", "token" } }, "expires_at" }`; `429 guest_limit` when all places are in use.
+  Guest tokens are sent as the Bearer token on every other call. See [GUEST_ACCESS.md](GUEST_ACCESS.md).
+- `POST /guest/end` with `{}`: `204`. Closes both accounts at once and deletes everything they own.
+- The account envelope of a guest also has `guest`: `expires_at`, `partner_handle`, `max_recordings`.
+- `POST /recordings` answers `409 guest_recording_limit` when a guest already has three recordings.
 
 ## Records and media
 

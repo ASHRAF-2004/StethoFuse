@@ -13,7 +13,7 @@ function grantStatus(grant:LiveGrant){return grant.status==='revoked'?tx("Revoke
 
 export function Sharing({record}:{record:LiveRecording}){
   const {api,session}=useLive(),data=useResource<{items:LiveGrant[]}>(`/recordings/${record.id}/grants`);
-  const [query,setQuery]=useState(''),[recipient,setRecipient]=useState<SharingRecipient|null>(null);
+  const [query,setQuery]=useState(session?.guest?.partner_handle||''),[recipient,setRecipient]=useState<SharingRecipient|null>(null);
   const [permission,setPermission]=useState<'read'|'review'>('read'),[resource,setResource]=useState('');
   const [pending,setPending]=useState<'finding'|'saving'|'revoking'|null>(null),[error,setError]=useState(''),[saved,setSaved]=useState('');
   const request=useRef<AbortController|null>(null);
@@ -44,7 +44,7 @@ export function Sharing({record}:{record:LiveRecording}){
       <div className="sf-field"><label htmlFor={handleId}>{tx("Share with @username")}</label><div className="sf-input-action">
         <input id={handleId} required value={query} onChange={event=>editQuery(event.target.value)} disabled={pending==='saving'||pending==='revoking'} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={21} placeholder={tx("@handle")} aria-describedby={handleHelpId}/>
         <Button type="submit" variant="secondary" disabled={!!pending||!query.trim()}>{pending==='finding'?<SpinnerGap className="sf-working-spinner" size={18}/>:<MagnifyingGlass size={18}/>} {lt(pending==='finding'?tx("Finding…"):tx("Find person"))}</Button>
-      </div><small id={handleHelpId}>{tx("Ask them for their handle from Profile & settings. There is no public people directory.")}</small></div>
+      </div><small id={handleHelpId}>{lt(session?.guest?tx("This is your own second guest account. A guest can share only with it."):tx("Ask them for their handle from Profile & settings. There is no public people directory."))}</small></div>
     </form>:<Notice>{tx("Handle sharing is not available on this server yet. Existing permissions remain unchanged.")}</Notice>}
     {recipient&&<div className="sf-share-match">
       <ProfileIdentity name={recipient.display_name||recipient.handle} handle={recipient.handle}/>
