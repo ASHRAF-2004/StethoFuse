@@ -56,7 +56,9 @@ class Cnn14(nn.Module):
         self.fc_audioset = nn.Linear(2048, 527)
 
     def embed(self, waveform: torch.Tensor) -> torch.Tensor:
-        x = self.logmel_extractor(self.spectrogram_extractor(waveform))
+        return self.embed_picture(self.logmel_extractor(self.spectrogram_extractor(waveform)))
+
+    def embed_picture(self, x: torch.Tensor) -> torch.Tensor:
         x = self.bn0(x.transpose(1, 3)).transpose(1, 3)
         for index in range(1, 7):
             x = getattr(self, f"conv_block{index}")(x, (2, 2) if index < 6 else (1, 1))
