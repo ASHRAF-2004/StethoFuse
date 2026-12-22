@@ -11,7 +11,7 @@ The public original is its unchanged PCM samples from seconds3–11, with a new 
 header for the eight-second excerpt. The heart and lung files are the same excerpt
 of the application's own output, made with PENN (Wang et al., 2026,
 https://github.com/HsiWu/PENN-for-chest-sound-separation): heart below 250 Hz, and
-lung 60-1200 Hz as an equal mix of PENN's lung and the filtered recording. They
+lung 60-1200 Hz as three parts PENN's lung and one part the filtered recording. They
 are not the source-reference targets.
 See provenance.json for exact source/model/output hashes and transformations.
 All three tracks use one shared playback gain of3; files are not independently

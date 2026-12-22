@@ -11,7 +11,7 @@ WORKER_VERSION = "stethofuse-local-cpu-worker-v1"
 
 # PENN (Wang et al., 2026; github.com/HsiWu/PENN-for-chest-sound-separation). The authors' files are not in
 # this repository; the server keeps them in STETHOFUSE_PENN_DIR and the worker checks these hashes first.
-PENN_MODEL_VERSION = "penn-250hz-60hz-lung-mix-0.5-v1"
+PENN_MODEL_VERSION = "penn-250hz-60hz-lung-mix-0.25-v2"
 PENN_MODULE_SHA256 = "dd40bfe0297e0d89f4cb214272730bd7fc6cac319dda571590121a95e8b781a4"
 PENN_WEIGHTS_NAME = "model-Dual_Trans_Decoder-False-False-False-250Hz-60Hz"
 PENN_WEIGHTS_SHA256 = "75229d1283b8f1c8c3ecb6b9f1abfe9a234c0b7d8fe25ae1c26342114c8c5c05"
