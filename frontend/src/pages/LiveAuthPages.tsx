@@ -24,6 +24,11 @@ function GoogleButton(){
  async function begin(){setBusy(true);setError('');try{await authAdapter.signInWithGoogle();navigate(safeReturn(params.get('returnTo')));}catch(failure){setError(authErrorMessage(failure));}finally{setBusy(false);}}
  return <><Button variant="secondary" disabled={busy||!!firebaseConfigurationError} onClick={begin}><AuthGoogleMark/>{lt(busy?tx("Connecting…"):tx("Continue with Google"))}</Button><Feedback error={error}/></>;
 }
+function GuestButton(){
+ const {startGuest}=useLive();const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function begin(){setBusy(true);setError('');try{await startGuest();}catch(failure){setError((failure as Error).message);}finally{setBusy(false);}}
+ return <><Button variant="secondary" disabled={busy} onClick={begin}>{lt(busy?tx("Opening…"):tx("Try as a guest"))}</Button><p className="auth-meta">{tx("No account needed. Try both roles; everything is deleted when you sign out.")}</p><Feedback error={error}/></>;
+}
 function SignIn({register=false}:{register?:boolean}){
  const {status,error:sessionError,refreshAccount}=useLive();const [params]=useSearchParams();const navigate=useNavigate();
  const [name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirmation,setConfirmation]=useState('');
@@ -47,7 +52,7 @@ function SignIn({register=false}:{register?:boolean}){
    <PasswordInput id={register?"new-password":"password"} label={tx("Password")} autoComplete={register?"new-password":"current-password"} value={password} onChange={setPassword} error={errors.password} hint={register?tx("Use at least 12 characters, including a letter and a number."):undefined}/>
    {register?<><PasswordInput id="confirm-password" label={tx("Confirm password")} value={confirmation} onChange={setConfirmation} error={errors.confirmation}/><label className="auth-consent"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>{tx("I have read the ")}<Link to="/terms">{tx("draft terms")}</Link> {tx(" and ")}<Link to="/privacy">{tx("privacy notice")}</Link>.</span></label>{errors.terms&&<p role="alert" className="field-error">{lt(errors.terms)}</p>}<p className="auth-account-scope">{tx("Your account starts with a personal workspace. Analyst access is assigned separately.")}</p></>:<><div className="auth-links"><span className="session-hint">{tx("Private browser session")}</span><Link to="/forgot-password">{tx("Forgot password?")}</Link></div></>}
    <Feedback error={error}/><Button type="submit" disabled={busy||!!firebaseConfigurationError}>{lt(busy?(register?tx("Creating account…"):tx("Signing in…")):(register?tx("Create account"):tx("Sign in")))}<ArrowRight size={17}/></Button>
-  </form><div className="form-divider">{tx("or")}</div><GoogleButton/><p className="auth-meta">{lt(register?tx("Already have an account? "):tx("New here? "))}<Link to={register?'/login':'/register'}>{lt(register?tx("Sign in"):tx("Create an account"))}</Link></p></AuthLayout>;
+  </form><div className="form-divider">{tx("or")}</div><GoogleButton/><GuestButton/><p className="auth-meta">{lt(register?tx("Already have an account? "):tx("New here? "))}<Link to={register?'/login':'/register'}>{lt(register?tx("Sign in"):tx("Create an account"))}</Link></p></AuthLayout>;
 }
 function Forgot(){
  const [email,setEmail]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);

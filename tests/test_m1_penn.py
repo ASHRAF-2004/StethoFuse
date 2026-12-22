@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("torch")
 from app.m1.ml_contract import PENN_WEIGHTS_NAME, ProcessingError
-from app.m1.penn_model import PennSeparator
+from app.m1.penn_model import START, PennSeparator, calm_start
 
 PENN_DIR = os.environ.get("STETHOFUSE_PENN_DIR")  # PENN's files are not in the repository
 
@@ -34,6 +34,18 @@ def wav(samples: np.ndarray, rate: int = 4000) -> bytes:
         out.setnchannels(1); out.setsampwidth(2); out.setframerate(rate)
         out.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
     return buffer.getvalue()
+
+
+def test_only_a_loud_start_is_turned_down():
+    steady = np.random.default_rng(1).normal(0, 0.05, 4000 * 12)
+    assert calm_start(steady) is steady  # an ordinary start is not touched
+    placed = steady.copy(); placed[:5000] *= 12
+    calm = calm_start(placed)
+    assert calm.shape == placed.shape and np.array_equal(calm[START:], placed[START:])
+    assert calm[:4800].std() < 1.5 * steady.std() < placed[:4800].std()
+    assert np.abs(np.diff(calm)).max() <= np.abs(np.diff(placed)).max()  # no click where the change ends
+    for untouched in (placed[:START], np.zeros(4000 * 12)):  # too short to compare, and silent
+        assert calm_start(untouched) is untouched
 
 
 @pytest.mark.skipif(not PENN_DIR, reason="STETHOFUSE_PENN_DIR is not set")

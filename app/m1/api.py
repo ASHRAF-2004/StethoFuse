@@ -1,9 +1,11 @@
 """M1 FastAPI routes: verified identity, persisted ownership, protected media."""
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import sqlite3
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
@@ -12,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from app.access_foundation import AccessDenied, AuthenticationDenied, DisabledVerifier, Role, Status
@@ -109,6 +112,15 @@ def envelope(user, separation=False, deletion=False, analysis=False):
     }}
 
 
+async def remove_guests_regularly(store, private_storage):
+    while True:
+        try:
+            await run_in_threadpool(store.remove_ended_guests, private_storage)
+        except Exception as error:  # the loop must survive, or guest data would stay after three hours
+            logging.getLogger("uvicorn.error").warning("Guest removal failed (%s); it is tried again in five minutes.", type(error).__name__)
+        await asyncio.sleep(300)
+
+
 def create_app(settings: Settings | None = None, *, verifier=None) -> FastAPI:
     """verifier injection is trusted server/test setup, never a request option."""
     if settings is not None:
@@ -116,6 +128,7 @@ def create_app(settings: Settings | None = None, *, verifier=None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app):
+        cleanup = None
         if settings is not None:
             settings.private_storage.mkdir(parents=True, exist_ok=True, mode=0o700)
             # Do not chmod an unrelated existing directory after a config typo.
@@ -132,6 +145,7 @@ def create_app(settings: Settings | None = None, *, verifier=None) -> FastAPI:
                     store.finish_account_deletion(user_id,settings.private_storage)
                 except HTTPException:
                     pass
+            cleanup = asyncio.create_task(remove_guests_regularly(store, settings.private_storage))
             if verifier is None:
                 try:
                     app.state.verifier = configured_verifier(settings)
@@ -140,6 +154,10 @@ def create_app(settings: Settings | None = None, *, verifier=None) -> FastAPI:
         try:
             yield
         finally:
+            if cleanup:
+                cleanup.cancel()
+                with suppress(asyncio.CancelledError):
+                    await cleanup
             current = getattr(app.state, "verifier", None)
             close = getattr(current, "close", None)
             if callable(close):
@@ -191,6 +209,11 @@ def create_app(settings: Settings | None = None, *, verifier=None) -> FastAPI:
         scheme, separator, token = authorization.partition(" ")
         if scheme.lower() != "bearer" or not separator or not token or " " in token or len(token) > 16384:
             raise failure(401, "invalid_token", "Invalid authentication token.")
+        if token.startswith("guest."):
+            guest = database(request).guest_identity(token)
+            if guest is None:
+                raise failure(401, "invalid_token", "Invalid authentication token.")
+            return guest
         provider = request.app.state.verifier
         if isinstance(provider, DisabledVerifier):
             raise failure(503, "provider_not_configured", "Authentication provider is not configured.")
@@ -229,18 +252,34 @@ def create_app(settings: Settings | None = None, *, verifier=None) -> FastAPI:
                 "provider_configured": not isinstance(request.app.state.verifier, DisabledVerifier), "ensemble_available": False,
                 "separation_enabled": bool(settings and settings.separation_enabled)}
 
+    def workspace(who, store):
+        guest = store.guest_details(who)
+        deletion = guest is None and callable(getattr(app.state.verifier, "delete_self", None))
+        value = envelope(store.me(who), settings.separation_enabled, deletion, settings.analysis_enabled)
+        return {**value, "guest": guest} if guest else value
+
+    @app.post("/api/guest", status_code=201)
+    def start_guest(_body: SessionBody, store=Depends(database)):
+        return store.create_guest()
+
+    @app.post("/api/guest/end", status_code=204)
+    def end_guest(_body: SessionBody, who=Depends(principal), store=Depends(database)):
+        store.end_guest(who, settings.private_storage)
+        return Response(status_code=204)
+
     @app.post("/api/auth/session")
     def session(_body: SessionBody, who=Depends(identity), store=Depends(database)):
         store.register_verified_identity(who)
-        return envelope(store.me(who), settings.separation_enabled, callable(getattr(app.state.verifier,"delete_self",None)), settings.analysis_enabled)
+        return workspace(who, store)
 
     @app.get("/api/auth/me")
     def me(who=Depends(principal), store=Depends(database)):
-        return envelope(store.me(who), settings.separation_enabled, callable(getattr(app.state.verifier,"delete_self",None)), settings.analysis_enabled)
+        return workspace(who, store)
 
     @app.patch("/api/auth/me")
     def profile(body: ProfileBody, who=Depends(principal), store=Depends(database)):
-        return envelope(store.update_profile(who, body.display_name, body.handle), settings.separation_enabled, callable(getattr(app.state.verifier,"delete_self",None)), settings.analysis_enabled)
+        store.update_profile(who, body.display_name, body.handle)
+        return workspace(who, store)
 
     @app.get("/api/preferences")
     def preferences(who=Depends(principal), store=Depends(database)):

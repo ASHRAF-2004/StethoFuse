@@ -48,8 +48,10 @@ seconds of each recording were used. "Correct" and "wrong" count definite findin
 - **No murmur was reported for any of the 60 murmur patients, with either separator.**
   The heart model scores murmurs higher than normal hearts on the original recording
   (AUROC 0.74), but its highest murmur score was 0.49 and the display rule needs 0.70.
-- PENN's lung track contains half of the filtered recording, so its agreement with
+- PENN's lung track contains part of the filtered recording, so its agreement with
   the original recording is weaker evidence than before.
+- The lung rows were measured with an equal lung mix. With the current mix (one quarter
+  filtered recording) the totals are the same: 8 correct, 16 wrong, 76 uncertain.
 
 These results do not support clinical use of the findings. The display rule was not
 changed on this sample, because a new threshold needs separate calibration patients.

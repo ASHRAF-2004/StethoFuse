@@ -21,7 +21,7 @@
   },
   "model": {
     "model_name": "PENN (Wang et al., 2026)",
-    "model_version": "penn-250hz-60hz-lung-mix-0.5-v1",
+    "model_version": "penn-250hz-60hz-lung-mix-0.25-v2",
     "model_source": "https://github.com/HsiWu/PENN-for-chest-sound-separation",
     "model_module_sha256": "dd40bfe0297e0d89f4cb214272730bd7fc6cac319dda571590121a95e8b781a4",
     "checkpoint_sha256": "75229d1283b8f1c8c3ecb6b9f1abfe9a234c0b7d8fe25ae1c26342114c8c5c05",
@@ -39,8 +39,8 @@
       ]
     },
     "lung_output": {
-      "band_filtered_recording": 0.5,
-      "penn_lung": 0.5
+      "band_filtered_recording": 0.25,
+      "penn_lung": 0.75
     },
     "output_semantic_order": [
       "heart",
@@ -54,7 +54,8 @@
       "numpy": "2.4.4",
       "scipy": "1.17.0",
       "device": "cpu"
-    }
+    },
+    "loud_start": "first 3 seconds held to the level of the rest when more than twice as loud"
   },
   "excerpt": {
     "start_seconds": 3,
@@ -83,13 +84,13 @@
       "peak": 0.1190849021077156
     },
     "lung": {
-      "sha256": "349977c1230da69ebc52752a48a95133324d95dcba5c5bad68de4f61cc851899",
+      "sha256": "09da392f71daf73e35e65e9ad548b0022d3ce5e39df450a6ff91bb36960a768b",
       "samples": 32000,
       "rate": 4000,
       "encoding": 3,
       "bits": 32,
       "bytes": 128058,
-      "peak": 0.1160491555929184
+      "peak": 0.11605095118284225
     }
   }
 }

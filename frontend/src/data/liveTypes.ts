@@ -1,7 +1,7 @@
 export type LiveRole = 'healthcare_staff' | 'audio_analyst' | 'admin';
 export type LiveStatus = 'active' | 'suspended' | 'disabled';
 export interface LiveUser {id:string;uid:string;email:string;display_name:string;role:LiveRole;status:LiveStatus;email_verified:boolean;public_id?:string;handle?:string;handle_change_count?:number;handle_changed_at?:number|null}
-export interface SessionEnvelope {user:LiveUser;mode:'live';capabilities:{recordings:boolean;sharing:boolean;reviews:boolean;admin:boolean;ensemble:boolean;separation?:boolean;analysis?:boolean;separator_version?:string;profile_avatar?:boolean;account_metadata_export?:boolean;account_deletion?:boolean;in_app_notifications?:boolean}}
+export interface SessionEnvelope {user:LiveUser;mode:'live';capabilities:{recordings:boolean;sharing:boolean;reviews:boolean;admin:boolean;ensemble:boolean;separation?:boolean;analysis?:boolean;separator_version?:string;profile_avatar?:boolean;account_metadata_export?:boolean;account_deletion?:boolean;in_app_notifications?:boolean};guest?:{expires_at:number;partner_handle:string;max_recordings:number}}
 
 export type AcousticFinding='present'|'absent'|'unknown'|'neither'|'crackle'|'wheeze'|'both'|'uncertain';
 export interface AnalysisWindow {start_seconds:number;end_seconds:number;scores:number[];finding:AcousticFinding}

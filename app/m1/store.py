@@ -22,6 +22,7 @@ from .account_lifecycle import AccountLifecycleStore
 from .notifications import NotificationStore
 from .analysis_store import AnalysisStore
 from .case_context import CaseContextStore
+from .guest_store import GuestStore, is_guest
 
 M1_TABLES = {"m1_meta", "m1_recording_data", "m1_files", "m1_jobs", "m1_results",
              "m1_result_files", "m1_reviews", "m1_preferences", "m1_case_context"}
@@ -36,10 +37,12 @@ def expected_tables(version: int) -> set[str]:
     return (TABLES | M1_TABLES) - later
 
 
-class M1Store(CaseContextStore, PublicIdentityStore, HandleSharingStore, WorkspaceStore, ProfileStore, AccountLifecycleStore, NotificationStore, AnalysisStore, ProcessingStore, DevelopmentAccessStore):
+class M1Store(GuestStore, CaseContextStore, PublicIdentityStore, HandleSharingStore, WorkspaceStore, ProfileStore, AccountLifecycleStore, NotificationStore, AnalysisStore, ProcessingStore, DevelopmentAccessStore):
     def _account_change_allowed(self,db,target):
         if self._settings(db,target["id"]).get("account_lifecycle"):
             raise AccessDenied("Deleted accounts cannot be reactivated.")
+        if is_guest(target):
+            raise AccessDenied("Guest accounts cannot be changed.")
 
     @staticmethod
     def _check_schema(db, *, allow_v1=False):
@@ -120,6 +123,7 @@ class M1Store(CaseContextStore, PublicIdentityStore, HandleSharingStore, Workspa
     def add_upload(self, identity, *, title, original_filename, relative_path, duration_sec, sample_rate_hz, channels, file_size_bytes, sha256=None):
         with self._connection(write=True) as db:
             actor = self._actor(db, identity)
+            self._check_guest_limit(db, actor)
             recording_id, resource_id = uuid4().hex, uuid4().hex
             db.execute("INSERT INTO af_recordings(id,owner_id,created_at) VALUES (?,?,?)", (recording_id, actor["id"], int(time.time())))
             db.execute("INSERT INTO af_resources(id,recording_id,kind) VALUES (?,?,?)", (resource_id, recording_id, "original_audio"))
@@ -334,7 +338,7 @@ class M1Store(CaseContextStore, PublicIdentityStore, HandleSharingStore, Workspa
     def users(self, identity):
         with self._connection() as db:
             self._admin(db, identity)
-            return [self.user_dto(r) for r in db.execute("SELECT * FROM af_users ORDER BY created_at,id")]
+            return [self.user_dto(r) for r in db.execute("SELECT * FROM af_users WHERE provider_uid NOT LIKE 'guest:%' ORDER BY created_at,id")]
 
     def audit(self, identity):
         with self._connection() as db:

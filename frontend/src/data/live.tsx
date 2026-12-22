@@ -1,5 +1,6 @@
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {liveAuth} from '../auth/firebase';
+import {guestAccess} from '../auth/guest';
 import {firebaseConfigurationError} from '../config/runtime';
 import {Context,type AppContextValue} from './store';
 import {ApiError,createApiClient,type ApiClient} from './api';
@@ -12,6 +13,7 @@ interface LiveContextValue {
   preferences:LivePreferences;avatar:ProtectedAvatar|null;refreshAccount:()=>Promise<void>;refreshIdentity:()=>Promise<void>;
   accountDeletion:{providerCleanupPending:boolean}|null;recordAccountDeletion:(providerRemoved:boolean)=>void;
   savePreferences:(value:LivePreferences)=>Promise<void>;logout:()=>Promise<void>;
+  startGuest:()=>Promise<void>;switchGuestRole:()=>Promise<void>;
 }
 const LiveContext=createContext<LiveContextValue|null>(null);
 export function useLive(){const value=useContext(LiveContext);if(!value)throw new Error('Live context required.');return value;}
@@ -31,10 +33,10 @@ export function LiveAppProvider({children}:{children:ReactNode}) {
   const epoch=useRef(0),currentUid=useRef<string|null>(null),expired=useRef(false);
   const clients=useRef(new Set<ApiClient>());
   const clear=useCallback(()=>{for(const client of clients.current)client.clearCache();setSession(null);setPrefs({});setAvatar(null);setToast('');},[]);
-  const logout=useCallback(async()=>{epoch.current++;currentUid.current=null;setUid(null);clear();setStatus('signed-out');expired.current=false;await liveAuth.logout();},[clear]);
-  const expire=useCallback(()=>{epoch.current++;expired.current=true;currentUid.current=null;setUid(null);clear();setStatus('expired');void liveAuth.logout().catch(()=>{});},[clear]);
+  const logout=useCallback(async()=>{await guestAccess.end();epoch.current++;currentUid.current=null;setUid(null);clear();setStatus('signed-out');expired.current=false;await liveAuth.logout();},[clear]);
+  const expire=useCallback(()=>{epoch.current++;expired.current=true;currentUid.current=null;setUid(null);clear();setStatus('expired');guestAccess.forget();void liveAuth.logout().catch(()=>{});},[clear]);
   const api=useMemo(()=>createApiClient(async force=>{
-    const user=await liveAuth.current();
+    const user=guestAccess.user()??await liveAuth.current();
     if (!user || user.uid!==uid || currentUid.current!==uid) throw new DOMException('Account changed.','AbortError');
     return user.getIdToken(force);
   },()=>{if(currentUid.current===uid)expire();}),[uid,expire]);
@@ -63,7 +65,7 @@ export function LiveAppProvider({children}:{children:ReactNode}) {
     const version=++epoch.current;
     setStatus('loading');clear();
     try {
-      const user=await liveAuth.current();
+      const user=guestAccess.user()??await liveAuth.current();
       if(epoch.current!==version)return;
       currentUid.current=user?.uid||null;setUid(user?.uid||null);
       if(!user){setStatus(expired.current?'expired':'signed-out');return;}
@@ -115,6 +117,8 @@ export function LiveAppProvider({children}:{children:ReactNode}) {
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),5500);return()=>clearTimeout(timer);},[toast]);
   const value:LiveContextValue={status,error,session,api,preferences:prefs,avatar,accountDeletion,recordAccountDeletion:providerRemoved=>setAccountDeletion({providerCleanupPending:!providerRemoved}),refreshAccount,
     refreshIdentity:async()=>{await liveAuth.reload();await syncIdentity();},logout,
+    startGuest:async()=>{await guestAccess.start();await syncIdentity();},
+    switchGuestRole:async()=>{guestAccess.switchRole();await syncIdentity();},
     savePreferences:async patch=>{const version=epoch.current;const response=await api.json<{preferences:LivePreferences}>('/preferences',{method:'PATCH',body:JSON.stringify({preferences:patch})});if(version===epoch.current)setPrefs(response.preferences);},
   };
   const user=session?toPresentationUser(session):null;

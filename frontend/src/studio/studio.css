@@ -51,7 +51,7 @@ html[lang=ar] body :is(h1,h2,h3,h4){letter-spacing:0;line-height:1.35}
 :root[data-forest-theme] .auth-input-icon>input{padding-inline-start:42px!important}.auth-input-icon>svg{color:var(--studio-muted)}
 :root[data-forest-theme] .auth-form .button{min-height:50px;font:500 14px/1.5 var(--studio-font);border-radius:40px;gap:10px;box-shadow:none}
 :root[data-forest-theme] .auth-form form>.button{width:100%;margin-top:16px}
-:root[data-forest-theme] .auth-form>.button-secondary{width:100%;border:1px solid var(--studio-line);background:var(--studio-panel);color:var(--studio-ink)}
+:root[data-forest-theme] .auth-form>.button-secondary{width:100%;border:1px solid var(--studio-line);background:var(--studio-panel);color:var(--studio-ink)}:root[data-forest-theme] .auth-form>.button-secondary+.button-secondary{margin-top:12px}
 :root[data-forest-theme] .auth-links{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:13px;margin-top:2px}.session-hint{color:var(--studio-muted);font-size:12px}.auth-links a,.auth-meta a{color:var(--studio-link);font-weight:500}
 :root[data-forest-theme] .auth-form .form-divider{margin:24px 0;font-size:13px;text-transform:none;letter-spacing:0;color:var(--studio-muted)}
 :root[data-forest-theme] .auth-meta{font-size:14px;text-align:center;margin-top:24px;color:var(--studio-muted)}

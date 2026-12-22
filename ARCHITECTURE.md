@@ -74,7 +74,8 @@ The worker separates every new recording with **PENN** by Wang et al. (2026), an
 | Input | The recording becomes mono at 4 kHz. The original file is unchanged. |
 | Model | PENN reads 6.4-second segments that overlap by one eighth. Faded edges join them again. |
 | Heart track | PENN's heart output, kept below 250 Hz. |
-| Lung track | Equal parts of PENN's lung output and the filtered recording, both 60-1200 Hz and at the same level. |
+| Lung track | Three parts PENN's lung output and one part filtered recording, both 60-1200 Hz and at the same level. |
+| Loud start | A start more than twice as loud as the rest is turned down in both tracks. [Why and how measured](docs/SOUND_CLEANUP.md). |
 | Output | Two float32 WAV files, each checked after writing, with model version, hashes and processing time. |
 
 - **Files stay on the server.** PENN's `Module.py` and weights are not in this repository, because its authors publish no licence. The worker reads them from a read-only folder (`STETHOFUSE_PENN_DIR`) and refuses to start if a SHA-256 differs from `app/m1/ml_contract.py`.
@@ -112,6 +113,8 @@ diagnostic performance; see [ACOUSTIC_ANALYSIS.md](docs/ACOUSTIC_ANALYSIS.md) an
 3. FastAPI verifies signature, issuer, audience and time claims, then checks current provider account state through Firebase Auth REST. The configured API key identifies the project; it does not assign roles.
 4. SQLite maps the verified UID to a trusted account. Email verification, active status, role, ownership and grants are enforced server-side.
 5. Media endpoints recheck access when serving original or derived bytes. No private directory is mounted as a public static directory.
+
+Guests are the exception to steps 1 to 3: **Try as a guest** gives a visitor two temporary accounts with random tokens that the server checks itself. All later checks are the same. Everything is deleted at sign-out or after three hours. See [GUEST_ACCESS.md](docs/GUEST_ACCESS.md).
 
 Public registration cannot choose an elevated role. Administrators manage accounts but do not automatically own their recordings. Analyst access is resource-specific and revocable. Self-administration and last-active-administrator protections prevent accidental administrative lockout.
 

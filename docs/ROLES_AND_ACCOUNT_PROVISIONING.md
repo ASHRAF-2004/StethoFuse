@@ -12,6 +12,10 @@ describes the actual M1 role controls and labels later workflow capabilities sep
 | Audio Analyst (`audio_analyst`) | No privileged signup; an existing administrator assigns this role to an onboarded account | Same sign-in page/providers; role is loaded from the backend | Personal workspace plus review of explicitly assigned resources; no global recording access |
 | Administrator (`admin`) | No admin signup; first admin uses trusted server setup, subsequent admins may be promoted by an existing admin | Same sign-in page/providers; no separate admin password or login bypass | Account role/status management, safe operational metadata and audit access; no automatic access to another person's audio |
 
+**Guests** are the one exception. **Try as a guest** on the sign-in page creates one temporary Healthcare
+Staff account and one temporary Audio Analyst account for the same visitor, without Firebase. They can share
+only with each other and are deleted at sign-out. See [GUEST_ACCESS.md](GUEST_ACCESS.md).
+
 Google sign-in may create a new identity on its first use. That still creates only a
 Healthcare Staff application account. Email/password users must verify their email
 before accessing the protected workspace. Having a Google account is not an application
