@@ -4,7 +4,7 @@ The app says **"Murmur candidate"** when a small neural network, trained for thi
 murmur in the original recording. Otherwise it says **"Needs listening review"**. It never says that there
 is no murmur. It is not a diagnosis, and it has no clinical validation.
 
-**Status:** in `main`, not live yet. The live app still uses the earlier heart model.
+**Status:** live since 22 December 2026.
 
 ## Why it was replaced
 
@@ -27,7 +27,8 @@ Patients linked by a second ID count as one patient.
 
 ## Test, run once on 22 December 2026
 
-One recording per patient, none used for training. "Lung sound added" mixes in an equally loud recording from
+One recording per patient, none used for training. For a patient with a murmur it is the chest location where the
+murmur is loudest, so expect fewer finds at other locations. "Lung sound added" mixes in an equally loud recording from
 KAUH, a dataset that was not used for training.
 
 | 50 patients with a murmur, 200 without | Limit | Result | With lung sound added |
@@ -56,4 +57,4 @@ Data stay outside Git. In order: `python -m research.murmur.data cache`, `resear
 `research.murmur.select`, `research.murmur.export`. `research.murmur.evaluate` refuses to run twice.
 
 Data: CirCor DigiScope 1.0.3 (Oliveira et al., 2022), PhysioNet/CinC Challenge 2016 (Liu et al., 2016),
-ICBHI 2017 (Rocha et al., 2019), KAUH (Fraiwan et al., 2021), BMD-HS (Ali et al., 2024).
+ICBHI 2017 (Rocha et al., 2019), KAUH (Fraiwan et al., 2021), BMD-HS (Ali et al., 2026).

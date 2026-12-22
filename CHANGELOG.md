@@ -9,7 +9,7 @@ Changes use dates and immutable source/release identities, not invented semantic
 - Insights count a recording as ready when any separation model finished it.
 - The public listening sample, website questions, README and architecture describe PENN.
 - Released live as `20261222T012115Z-d933d9e6c48b` from branch `release/penn-20261222` (`b6a9b4f`): the previous live version plus PENN. Database schema 3 and stored data are unchanged.
-- New murmur model, trained for this project. In a one-time test it found 45 of 50 murmurs with 18 false alarms in 200 patients; the earlier model found 0 of 60. The app no longer says "No clear murmur". With another stethoscope most murmurs are still missed. In `main`, **not live yet**. See [MURMUR_FINDING.md](docs/MURMUR_FINDING.md).
+- New murmur model, trained for this project. In a one-time test it found 45 of 50 murmurs with 18 false alarms in 200 patients; the earlier model found 0 of 60. The app no longer says "No clear murmur". With another stethoscope most murmurs are still missed. Released live as `20261222T083517Z-a857b863f1a8` from branch `release/penn-20261222` (`a25cfb4`). See [MURMUR_FINDING.md](docs/MURMUR_FINDING.md).
 - Case details and the patient board are in `main` but **not live**. They need database schema 4 and their own reviewed release.
 
 ## 2026-11-05
