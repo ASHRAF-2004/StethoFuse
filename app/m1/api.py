@@ -426,8 +426,8 @@ def create_app(settings: Settings | None = None, *, verifier=None) -> FastAPI:
                       who=Depends(principal), store=Depends(database)):
         from .analysis_report import report_html
         result = store.results(who, result_id)
-        analysis = (result.get("provenance") or {}).get("analysis")
-        if not analysis or analysis.get("status") in ("queued", "processing"):
+        analysis = store.analysis(who, result_id)
+        if analysis["status"] in ("not_analyzed", "queued", "processing"):
             raise failure(409, "analysis_not_ready", "The analysis report is not ready yet.")
         reviews = store.recording_reviews(who, result["recording_id"], limit=20)["items"] if result["is_owner"] else ()
         context = store.case_context(who, result["recording_id"])["context"]

@@ -109,6 +109,20 @@ def test_report_and_analysis_require_exact_current_result_access(env):
     assert env.client.get(url + "/report", headers=auth("analyst")).status_code == 403
 
 
+def test_findings_of_the_old_murmur_model_are_not_shown_and_can_be_renewed(env):
+    old = {**findings(), "version": "stethofuse-acoustic-analysis-v1", "status": "complete",
+           "components": {"heart": {"status": "complete", "finding": "absent"}}}
+    _, result = saved_result(env, old)
+    owner, url = env.verifier.identities["owner"], f'/api/results/{result["id"]}'
+    shown = env.client.get(url + "/analysis", headers=auth()).json()
+    assert shown["status"] == "not_analyzed" and shown["components"] == {}
+    assert env.client.get(url + "/report", headers=auth()).status_code == 409
+    assert env.store.request_analysis(owner, result["id"])["status"] == "queued"
+    assert env.store.analysis(owner, result["id"])["status"] == "queued"
+    assert env.store.complete_analysis(env.store.claim_analysis(), findings())
+    assert env.client.get(url + "/report", headers=auth()).status_code == 200
+
+
 def test_an_audio_only_grant_does_not_grant_findings_or_report(env):
     recording, result = saved_result(env, findings())
     original = next(r for r in recording["resources"] if r["kind"] == "original_audio")
@@ -143,15 +157,12 @@ def test_partial_report_preserves_uncertainty_and_escapes_notes():
 
 
 def test_uncertainty_and_positive_summary_do_not_equate_targets_with_health():
-    assert interpret_windows("heart", []) == "uncertain"
-    assert interpret_windows("heart", [{"scores": [0.5, 0.48, 0.02]}]) == "uncertain"
-    assert interpret_windows("heart", [{"scores": [0.1, 0.8, 0.1]}]) == "present"
-    assert interpret_windows("heart", [{"scores": [0.05, 0.05, 0.9]}]) == "uncertain"
-    assert interpret_windows("lung", [{"scores": [0.1, 0.8, 0.05, 0.05]},
+    assert interpret_windows([]) == "uncertain"
+    assert interpret_windows([{"scores": [0.1, 0.8, 0.05, 0.05]},
                                        {"scores": [0.1, 0.05, 0.8, 0.05]}]) == "both"
-    assert interpret_windows("lung", [{"scores": [0.8, 0.1, 0.05, 0.05]},
+    assert interpret_windows([{"scores": [0.8, 0.1, 0.05, 0.05]},
                                        {"scores": [0.5, 0.4, 0.05, 0.05]}]) == "uncertain"
-    for scores in ([float("nan"), 0, 0], [2, -1, 0], [0, 0, 0]):
+    for scores in ([float("nan"), 0, 0, 0], [2, -1, 0, 0], [0, 0, 0, 0], [0, 1, 0]):
         with pytest.raises(AnalysisError):
-            interpret_windows("heart", [{"scores": scores}])
+            interpret_windows([{"scores": scores}])
     assert unavailable()["components"] == {}

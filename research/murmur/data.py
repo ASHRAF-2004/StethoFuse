@@ -105,7 +105,9 @@ def lung_files(part: str) -> list[Path]:
     table = RELEASE / "analysis-20261109/evaluation-data/ICBHI_challenge_train_test.txt"
     names = [line.split() for line in table.read_text().splitlines() if line.strip()]
     folder = DATA / "icbhi/ICBHI_final_database"
-    return [folder / f"{name}.wav" for name, kind in sorted(names) if kind == part and (folder / f"{name}.wav").exists()]
+    other = {name[:3] for name, kind in names if kind != part} if part == "test" else set()  # two patients are in both parts
+    return [folder / f"{name}.wav" for name, kind in sorted(names)
+            if kind == part and name[:3] not in other and (folder / f"{name}.wav").exists()]
 
 
 def mixed(heart: np.ndarray, lung: np.ndarray, lung_db: float) -> np.ndarray:
