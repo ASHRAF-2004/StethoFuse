@@ -30,7 +30,7 @@ review remain required before clinical-performance claims.
 
 ### Check with the PENN separator, 22 December 2026
 
-The heart rows describe the earlier heart model, which `main` no longer uses.
+The heart rows describe the earlier heart model, which the app no longer uses.
 
 The findings were compared on labelled patient recordings before PENN replaced the
 earlier separator: 120 CirCor patients (60 with a murmur, 60 without) and 100 ICBHI
