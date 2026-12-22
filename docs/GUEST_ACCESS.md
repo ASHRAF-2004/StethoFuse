@@ -3,6 +3,8 @@
 **Try as a guest** on the sign-in page lets a visitor test the live application without an account. Every function
 is the real one: upload, separation, analysis, report, sharing and review.
 
+**Status:** live since 23 December 2026.
+
 ## What a visitor gets
 
 - Two private temporary accounts: healthcare staff (starts here) and audio analyst. The banner in the workspace

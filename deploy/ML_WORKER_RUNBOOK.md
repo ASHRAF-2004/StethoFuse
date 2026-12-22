@@ -18,16 +18,16 @@ with; the lung output is three parts PENN's lung and one part the band-filtered
 recording, and a loud start is turned down ([SOUND_CLEANUP.md](../docs/SOUND_CLEANUP.md)). To roll back, set `STETHOFUSE_SEPARATOR=convtasnet` for both services;
 results already made with PENN stay available.
 
-Measured on the live server on 22 December 2026 with the deployed image (2 CPUs,
+Measured on the live server on 23 December 2026 with the deployed image (2 CPUs,
 2 GB limit, generated audio, three runs each). Full time includes the acoustic
-analysis, but not the upload connection or a queue. Peak memory was 1113 MiB.
+analysis, but not the upload connection or a queue. Peak memory was 1112 MiB.
 
 | Recording | Separation | Full time until ready |
 | --- | ---: | ---: |
-| 8 s | 1.7 s | 4.2 s |
-| 30 s | 4.6 s | 14.4 s |
-| 60 s | 8.3 s | 28.0 s |
-| 120 s | 16.8 s | 52.8 s |
+| 8 s | 1.5 s | 3.8 s |
+| 30 s | 4.3 s | 13.5 s |
+| 60 s | 7.8 s | 26.2 s |
+| 120 s | 16.3 s | 51.1 s |
 
 Use root owner, group 10001, directory mode 0750 and file mode 0440, as for the
 earlier model. Both folders stay in the encrypted backup scope.
