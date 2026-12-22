@@ -32,6 +32,7 @@
 - **Review findings and export a report.** Automatic acoustic-analysis preview adds heart/lung sound candidates, uncertainty and listening intervals after separation. Download a private English/Arabic HTML report, or print it to PDF. [Behavior and validation limits](docs/ACOUSTIC_ANALYSIS.md), [murmur test results](docs/MURMUR_FINDING.md).
 - **Keep a private library.** Recordings, processing history, settings and notifications belong to an authenticated account.
 - **Invite a second pair of ears.** Grant an analyst access to a specific resource, receive a review, and revoke access when needed.
+- **Try it as a guest.** One click, no email. You get your own temporary healthcare-staff and analyst accounts with every real function. Everything is deleted when you sign out. [How guest access works](docs/GUEST_ACCESS.md).
 - **Work in English or Arabic.** RTL layout, a mirrored pointer-following owl, day/night appearance and reduced motion.
 - **Get help in the app.** The support form submits a branded HTML email through Cloudflare; visitors do not need to open an email client.
 
@@ -102,8 +103,9 @@ The API checks the signed identity and its current provider state, then applies 
 1. The worker converts the recording to mono at 4 kHz. The original file is never changed.
 2. [PENN](https://github.com/HsiWu/PENN-for-chest-sound-separation) (Wang et al., 2026) estimates the heart and the lung sound in overlapping 6.4-second segments.
 3. **Heart track:** PENN's heart output, kept below 250 Hz.
-4. **Lung track:** an equal mix of PENN's lung output and the filtered recording, both limited to 60-1200 Hz.
-5. The worker saves both tracks with the model version, file hashes and processing time. Acoustic analysis follows.
+4. **Lung track:** three parts of PENN's lung output and one part of the filtered recording, both limited to 60-1200 Hz.
+5. **Loud start:** when the first three seconds are more than twice as loud as the rest, for example while the stethoscope is being placed, both tracks are turned down to the level of the rest. Nothing is cut.
+6. The worker saves both tracks with the model version, file hashes and processing time. Acoustic analysis follows.
 
 The method was compared with a plain band filter on mixtures of real patient heart and lung sounds. The score is the average gain in SI-SDR, in decibels; higher is better.
 
@@ -111,9 +113,9 @@ The method was compared with a plain band filter on mixtures of real patient hea
 | --- | ---: | ---: |
 | Band filter only | 0.01 | 2.40 |
 | PENN only | 0.02 | 2.65 |
-| **StethoFuse: PENN with the lung mix** | **0.02** | **4.43** |
+| **StethoFuse: PENN with the lung mix** | **0.02** | **3.94** |
 
-On 100 test mixtures, the gain over the band filter, averaged over heart and lung, was 0.98 dB (95% interval 0.76 to 1.19). The gain is in the lung track. For the heart track, PENN and the band filter score the same. The mixtures were made from separate recordings, so results on a real chest recording can differ. These numbers do not measure diagnosis.
+These are 87 pairs of heart and lung recordings from different patients, each mixed at three loudness levels. For the lung track, the gain over the band filter is 1.54 dB (95% interval 0.92 to 2.15). For the heart track, PENN and the band filter score the same. An equal mix scores higher for the lung (4.43) but leaves clearly more heartbeat in it; see [SOUND_CLEANUP.md](docs/SOUND_CLEANUP.md). The mixtures were made from separate recordings, so results on a real chest recording can differ. These numbers do not measure diagnosis.
 
 ### The listening owl
 
