@@ -12,7 +12,7 @@ import torch
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
-from .data import CONFIG, RELEASE, WORK, audio, circor_split, physionet
+from .data import CONFIG, RELEASE, WORK, circor_split, physionet, signals
 from .model import WINDOW, FineTunedCnn14, SmallCnn, windows
 
 SETTINGS = {"small_cnn": {"epochs": 30, "batch": 64, "rate": 1e-3, "decay": 1e-2},
@@ -89,7 +89,7 @@ def score(model, signals, device) -> list[float]:
     counts = np.zeros(len(signals))
 
     def flush():
-        logits = model(torch.from_numpy(np.concatenate(batch)).to(device)).float().cpu().numpy()
+        logits = model(torch.from_numpy(np.concatenate(batch)).to(device)).cpu().numpy()
         np.add.at(out, np.concatenate(owner), logits)
         batch.clear(), owner.clear()
 
@@ -116,11 +116,11 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
     outside = physionet()
     outside_held = [r for i, r in enumerate(outside) if i % 5 == fold]
     heart = source == "heart"
-    main = Sampler(fit, [audio(r, heart) for r in fit], seed)
+    main = Sampler(fit, signals(fit, heart), seed)
     side = None
     if extra == "physionet":
         side_rows = [r for i, r in enumerate(outside) if i % 5 != fold]
-        side = Sampler(side_rows, [audio(r) for r in side_rows], seed)
+        side = Sampler(side_rows, signals(side_rows), seed)
     model = build(name).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=spec["rate"], weight_decay=spec["decay"])
     steps = WINDOWS_PER_EPOCH // spec["batch"] * spec["epochs"]
@@ -132,19 +132,18 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
         if side and step % 3 == 2:  # one batch in three
             x, y = side.draw(spec["batch"])
         x, y = augment(torch.from_numpy(x).to(device)), torch.from_numpy(y).to(device)
-        with torch.autocast(device, dtype=torch.bfloat16):
-            loss = loss_of(model(x).float(), y * 0.95 + 0.025)
+        loss = loss_of(model(x), y * 0.95 + 0.025)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
         optimizer.step()
         schedule.step()
-    scores = score(model, [audio(r, heart) for r in held], device)
+    scores = score(model, signals(held, heart), device)
     result = {"candidate": name, "input": source, "extra": extra, "fold": fold, "seconds": 0,
               "rows": [[r["patient"], r["file"].replace("\\", "/").rsplit("/", 1)[1], r["label"], s] for r, s in zip(held, scores)],
               "auroc": roc_auc_score([r["label"] for r in held], scores)}
     if not heart:
-        side_scores = score(model, [audio(r) for r in outside_held], device)
+        side_scores = score(model, signals(outside_held), device)
         result["physionet"] = [[r["source"], r["label"], s] for r, s in zip(outside_held, side_scores)]
         result["physionet_auroc"] = roc_auc_score([r["label"] for r in outside_held], side_scores)
     result["seconds"] = round(time.time() - started)

@@ -106,6 +106,25 @@ def audio(row: dict, heart_track: bool = False) -> np.ndarray:
     return load_mono(row["file"], RATE)
 
 
+def signals(rows: list[dict], heart_track: bool = False) -> list[np.ndarray]:
+    """Training audio from the 4 kHz cache; `data cache` writes it once."""
+    names = json.loads((WORK / "cache/index.json").read_text())["heart" if heart_track else "original"]
+    store = np.load(WORK / "cache" / ("heart.npy" if heart_track else "original.npy"), mmap_mode="r")
+    return [np.array(store[slice(*names[r["file"]])]) for r in rows]
+
+
+def cache_signals() -> None:
+    index, folder = {}, WORK / "cache"
+    folder.mkdir(parents=True, exist_ok=True)
+    train = circor_split()[0]
+    for name, rows in (("original", train + physionet()), ("heart", train)):
+        parts = [audio(r, name == "heart")[:120 * RATE] for r in rows]
+        ends = np.cumsum([len(p) for p in parts]).tolist()
+        index[name] = {r["file"]: [e - len(p), e] for r, p, e in zip(rows, parts, ends)}
+        np.save(folder / f"{name}.npy", np.concatenate(parts))
+    (folder / "index.json").write_text(json.dumps(index))
+
+
 def cache_heart_tracks(shard: int, shards: int) -> None:
     """Save the app's PENN heart track of every CirCor training recording."""
     import torch
@@ -128,6 +147,8 @@ def cache_heart_tracks(shard: int, shards: int) -> None:
 if __name__ == "__main__":
     if sys.argv[1] == "heart":
         cache_heart_tracks(int(sys.argv[2]), int(sys.argv[3]))
+    elif sys.argv[1] == "cache":
+        cache_signals()
     else:
         train, held = circor_split()
         assert not {r["patient"] for r in train} & {r["patient"] for r in held}

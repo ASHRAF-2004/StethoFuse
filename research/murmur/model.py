@@ -29,11 +29,10 @@ class LogMel(nn.Module):
         self.register_buffer("window", torch.hann_window(N_FFT), persistent=False)
 
     def forward(self, x):
-        with torch.autocast(x.device.type, enabled=False):  # full precision; only the network may use half precision
-            frames = x.float().unfold(-1, N_FFT, STEP) * self.window
-            power = torch.fft.rfft(frames, n=N_FFT * 4).abs().pow(2)
-            value = torch.log(power @ self.bank.T + 1e-6 * power.mean(dim=(-1, -2), keepdim=True) + 1e-12).transpose(1, 2)
-            return (value - value.mean(dim=(-1, -2), keepdim=True)) / (value.std(dim=(-1, -2), keepdim=True) + 1e-5)
+        frames = x.unfold(-1, N_FFT, STEP) * self.window
+        power = torch.fft.rfft(frames, n=N_FFT * 4).abs().pow(2)
+        value = torch.log(power @ self.bank.T + 1e-6 * power.mean(dim=(-1, -2), keepdim=True) + 1e-12).transpose(1, 2)
+        return (value - value.mean(dim=(-1, -2), keepdim=True)) / (value.std(dim=(-1, -2), keepdim=True) + 1e-5)
 
 
 class SmallCnn(nn.Module):
@@ -68,12 +67,10 @@ class FineTunedCnn14(nn.Module):
         self.head = nn.Sequential(nn.Dropout(0.4), nn.Linear(2048, 1))
 
     def forward(self, x):
-        with torch.autocast(x.device.type, enabled=False):
-            x = x / (x.std(dim=1, keepdim=True) + 1e-8) * 0.05
-            spectrum = torch.fft.rfft(x)  # exact 4x upsampling to the network's 16 kHz
-            wide = torch.fft.irfft(nn.functional.pad(spectrum, (0, x.shape[1] * 2 + 1 - spectrum.shape[1])), n=4 * x.shape[1]) * 4
-            picture = self.body.logmel_extractor(self.body.spectrogram_extractor(wide))
-        return self.head(self.body.embed_picture(picture))[:, 0]
+        x = x / (x.std(dim=1, keepdim=True) + 1e-8) * 0.05
+        spectrum = torch.fft.rfft(x)  # exact 4x upsampling to the network's 16 kHz
+        wide = torch.fft.irfft(nn.functional.pad(spectrum, (0, x.shape[1] * 2 + 1 - spectrum.shape[1])), n=4 * x.shape[1]) * 4
+        return self.head(self.body.embed(wide))[:, 0]
 
 
 def windows(signal: np.ndarray) -> np.ndarray:
