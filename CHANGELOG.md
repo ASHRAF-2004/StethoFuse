@@ -2,6 +2,13 @@
 
 Changes use dates and immutable source/release identities, not invented semantic versions. Historical experiments remain in `docs/`.
 
+## 2026-12-22
+
+- Heart and lung separation now uses PENN (Wang et al., 2026), with credit to its authors. The heart track keeps sound below 250 Hz. The lung track is an equal mix of PENN's lung output and the filtered recording, 60-1200 Hz.
+- Results from the earlier model stay available. The owner can choose **Separate again** to use PENN on an old recording.
+- Insights count a recording as ready when any separation model finished it.
+- The public listening sample, website questions, README and architecture describe PENN.
+
 ## 2026-11-05
 
 - Selected Resend Free after the owner declined all payments. Added a restricted HTTPS transport, quota/auth failure handling, idempotency and an owner-only preview gate; no paid fallback or automatic upgrade path.

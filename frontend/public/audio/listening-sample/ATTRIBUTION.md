@@ -8,8 +8,11 @@ Licence: Creative Commons Attribution 4.0 International — https://creativecomm
 
 Original recording: M0111.wav, explicitly qualified non-test/development material.
 The public original is its unchanged PCM samples from seconds3–11, with a new WAV
-header for the eight-second excerpt. Heart/lung are corresponding excerpts of
-actual outputs of StethoFuse's frozen v2 model, not the source-reference targets.
+header for the eight-second excerpt. The heart and lung files are the same excerpt
+of the application's own output, made with PENN (Wang et al., 2026,
+https://github.com/HsiWu/PENN-for-chest-sound-separation): heart below 250 Hz, and
+lung 60-1200 Hz as an equal mix of PENN's lung and the filtered recording. They
+are not the source-reference targets.
 See provenance.json for exact source/model/output hashes and transformations.
 All three tracks use one shared playback gain of3; files are not independently
 normalized. This is a product demonstration, not independent evaluation or a

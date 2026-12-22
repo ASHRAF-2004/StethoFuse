@@ -48,6 +48,20 @@ def test_insights_current_durable_states_and_completed_dates(env):
     assert data["timezone"] == "UTC"
 
 
+def test_insights_count_a_result_from_an_earlier_separation_model_once(env):
+    record, owner = upload(env), env.verifier.identities["owner"]
+    earlier = env.store.request_separation(owner, record["id"])
+    with env.store._connection(write=True) as db:
+        db.execute("UPDATE m1_jobs SET status='succeeded',completed_at=?,model_version='earlier-model' WHERE id=?",
+                   (int(time.time()), earlier["id"]))
+    ready = {"total": 1, "recorded": 0, "queued": 0, "processing": 0, "ready": 1, "failed": 0}
+    assert env.client.get("/api/insights", headers=auth()).json()["counts"] == ready
+    again = env.store.request_separation(owner, record["id"])  # the current model gets its own job
+    assert again["id"] != earlier["id"]
+    assert again["model_version"] == env.client.get("/api/auth/me", headers=auth()).json()["capabilities"]["separator_version"]
+    assert env.client.get("/api/insights", headers=auth()).json()["counts"] == ready
+
+
 def test_insights_never_counts_shared_or_other_owner_even_for_admin(env):
     record = upload(env)
     grant(env, record, recipient="other", resource_id=record["original_resource_id"])

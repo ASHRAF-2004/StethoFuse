@@ -50,7 +50,7 @@ python -m pytest -q tests/test_access_foundation.py tests/test_m1_api.py tests/t
 node --test services/stethofuse-support/worker.test.mjs
 ```
 
-Do not use the legacy entrypoint or an existing production database for a quick preview. Separation remains unavailable until the qualified frozen model and worker are configured; do not replace it with mock scientific output. Read [the ML worker runbook](deploy/ML_WORKER_RUNBOOK.md) before worker work.
+Do not use the legacy entrypoint or an existing production database for a quick preview. Separation remains unavailable until the PENN files and the worker are configured; do not replace it with mock scientific output. Read [the ML worker runbook](deploy/ML_WORKER_RUNBOOK.md) before worker work.
 
 ## Change boundaries
 

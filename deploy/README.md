@@ -1,5 +1,9 @@
 # StethoFuse production-like runtime
 
+**Current separator, 22 December 2026:** the worker uses PENN. Its files, switch and
+rollback are in the [ML worker runbook](ML_WORKER_RUNBOOK.md#penn-separator). The
+dated sections below are earlier records.
+
 ## Prepared local ML integration — 29 September 2026
 
 The frozen HLS-only T8 v2 worker is now implemented and tested locally. It is

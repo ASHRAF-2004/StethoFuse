@@ -1,6 +1,6 @@
 # StethoFuse architecture
 
-StethoFuse separates identity, application authorization, private media and frozen-model inference. This describes the current application, rather than the historical Flask prototype or a proposed rewrite.
+StethoFuse separates identity, application authorization, private media and model inference. This describes the current application, rather than the historical Flask prototype or a proposed rewrite.
 
 ## System map
 
@@ -23,7 +23,8 @@ flowchart TB
     DB[(Application SQLite)]
     Media[Private filesystem]
     Worker[Dedicated CPU processing worker]
-    Model[Qualified frozen model]
+    Model[PENN separator]
+    ModelFiles[(PENN files on the server, SHA-256 checked)]
     Analysis[Offline heart + lung analyzers]
     Report[Authorized bilingual report renderer]
     Client --> Edge
@@ -40,6 +41,7 @@ flowchart TB
     Worker --> DB
     Worker --> Media
     Worker --> Model
+    ModelFiles -->|Read-only| Model
     Worker --> Analysis
     API --> Report
 ```
@@ -63,10 +65,27 @@ flowchart TB
 
 Legacy source and research contracts remain available. An optional method or historical document does not imply it is active in production.
 
+## Heart and lung separation
+
+The worker separates every new recording with **PENN** by Wang et al. (2026), and `app/m1/penn_model.py` adapts it to the application.
+
+| Step | What happens |
+| --- | --- |
+| Input | The recording becomes mono at 4 kHz. The original file is unchanged. |
+| Model | PENN reads 6.4-second segments that overlap by one eighth. Faded edges join them again. |
+| Heart track | PENN's heart output, kept below 250 Hz. |
+| Lung track | Equal parts of PENN's lung output and the filtered recording, both 60-1200 Hz and at the same level. |
+| Output | Two float32 WAV files, each checked after writing, with model version, hashes and processing time. |
+
+- **Files stay on the server.** PENN's `Module.py` and weights are not in this repository, because its authors publish no licence. The worker reads them from a read-only folder (`STETHOFUSE_PENN_DIR`) and refuses to start if a SHA-256 differs from `app/m1/ml_contract.py`.
+- **One switch.** `STETHOFUSE_SEPARATOR=penn` selects PENN. The API and the worker must use the same value. `convtasnet` selects the earlier model and is kept only for rollback.
+- **Results keep their model version.** Jobs are unique per recording and model version. Results made by the earlier model stay available, and the owner can choose **Separate again** to add a PENN result.
+- **Measured quality.** [README](README.md#how-the-separation-works) gives the scores against a plain band filter. The lung track improves; the heart track matches the filter.
+
 ## Post-separation findings and reports
 
 The short workflow is **Upload/record → Separate and analyze → Results and report**.
-The existing worker first preserves the exact frozen separator outputs, then
+The worker first saves the exact separator outputs, then
 analyzes their authenticated float32 WAV encoding and compares findings with the
 original recording. The API remains free of Torch/model loading. Models run
 offline inside the existing worker; no additional inference service, database,
@@ -120,7 +139,7 @@ sequenceDiagram
     API-->>UI: Status, metadata and protected audio
 ```
 
-Uploads are bounded to 25 MiB and supported PCM WAV. The original remains unchanged. Worker jobs are persisted; the web server does not pretend an unavailable model completed a run. Outputs retain source and processing context. The production model is a fixed, separately qualified CPU artifact. A website release cannot update its weights, API/worker image pins or schema.
+Uploads are bounded to 25 MiB and supported PCM WAV. The original remains unchanged. Worker jobs are persisted; the web server does not pretend an unavailable model completed a run. Outputs retain source and processing context. The production model files are fixed, hash-checked and run on the CPU. A website release cannot update its weights, API/worker image pins or schema.
 
 T9 recordings and frozen evaluation evidence are not UI fixtures, demo material or routine test inputs. Synthetic non-patient audio is used for application acceptance. Published samples require explicit dataset provenance and terms.
 
@@ -153,4 +172,4 @@ Backups are separate from deployment. An app-scoped backup must capture consiste
 
 ## Evidence and limits
 
-Checks are layered: isolated API/authorization tests; actual frozen-model checks with synthetic data; fixture-based role layouts; real-provider/live checks; and physical capture checks. Builds, HTTP health and accessibility automation cannot establish clinical quality, real-device capture behavior or owner visual acceptance. Results and unverified boundaries belong in [the completion record](docs/COMPLETION_2026-11-05.md).
+Checks are layered: isolated API/authorization tests; actual model checks with synthetic data; fixture-based role layouts; real-provider/live checks; and physical capture checks. Builds, HTTP health and accessibility automation cannot establish clinical quality, real-device capture behavior or owner visual acceptance. Results and unverified boundaries belong in [the completion record](docs/COMPLETION_2026-11-05.md).
