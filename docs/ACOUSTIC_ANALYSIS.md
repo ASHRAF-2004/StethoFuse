@@ -10,27 +10,27 @@ Deployment and live acceptance: [9 November release evidence](ANALYSIS_RELEASE_2
 ## Status and interpretation
 
 This is an **experimental acoustic-analysis preview**, not a validated diagnostic
-model. Heart targets are murmur present/absent/uncertain; lung targets are crackle,
-wheeze, both or neither. None of these labels establishes a specific disease.
+model. The heart finding is a murmur candidate or "needs listening review"
+([model, test and limits](MURMUR_FINDING.md)); lung targets are crackle, wheeze, both or neither. None of these labels establishes a specific disease.
 An absent target does not establish healthy heart or lung function.
 
 The first bounded run covers at most 120 seconds. Longer recordings retain their
 full separated audio and explicitly show the analyzed range. Inputs below one
-second or effectively silent produce insufficient evidence. Models process
-8-second windows; lung windows use the upstream cyclic padding. The 0.70 score
-and 0.15 top-class margin are conservative exploratory decision rules, **not
-calibrated clinical thresholds**. Scores are not disease probabilities. Both
-original and separated audio are evaluated; disagreement produces an uncertain
-summary and remains visible in the report and stored evidence.
+second (five seconds for the heart) or effectively silent produce insufficient evidence.
+The lung model processes 8-second windows with the upstream cyclic padding. Its 0.70
+score and 0.15 top-class margin are conservative exploratory decision rules, **not
+calibrated clinical thresholds**. Scores are not disease probabilities. The lung model
+hears both the original and the separated track; disagreement produces an uncertain
+summary and remains visible in the report and stored evidence. The heart model hears the
+original recording only.
 
-The small external source-audio smoke study found a missed labeled heart murmur.
-It is a functional/domain-shift check, not independent held-out validation:
-training overlap for the heart weights is undocumented. Do not advertise the
-upstream model-card accuracy as StethoFuse accuracy. A representative patient-wise
+Do not advertise the upstream model-card accuracy as StethoFuse accuracy. A representative patient-wise
 evaluation of the complete mixed-audio pipeline, threshold calibration and expert
 review remain required before clinical-performance claims.
 
 ### Check with the PENN separator, 22 December 2026
+
+The heart rows describe the earlier heart model, which `main` no longer uses.
 
 The findings were compared on labelled patient recordings before PENN replaced the
 earlier separator: 120 CirCor patients (60 with a murmur, 60 without) and 100 ICBHI
@@ -58,14 +58,15 @@ changed on this sample, because a new threshold needs separate calibration patie
 
 The existing dedicated CPU worker loads the analyzers locally with no network,
 remote code or runtime download. Pinned model revisions and every runtime file's
-SHA-256 are in `research/configs/acoustic_analysis_v1.json`. Separation uses PENN
+SHA-256 are in `research/configs/acoustic_analysis_v2.json`. Separation uses PENN
 (see [ARCHITECTURE.md](../ARCHITECTURE.md#heart-and-lung-separation)). Analysis
 executes after the saved float32 WAVs are verified.
 
 Structured output is stored in `m1_results.provenance_json.analysis`; SQLite schema
 version 3 and the existing storage layout do not change. A component failure
 does not fail or delete successful separation. Earlier results can queue analysis
-without running separation again. The queue is transactionally claimed, idempotent,
+without running separation again. Findings saved by an older analysis version are not shown;
+the owner is offered a new analysis and the stored record stays until then. The queue is transactionally claimed, idempotent,
 and requeues an interrupted attempt once. Disabling an owner during analysis
 discards its findings; account deletion waits for active processing.
 
@@ -87,7 +88,7 @@ discards its findings; account deletion waits for active processing.
 
 | Target | Artifact | License | Important limitation |
 | --- | --- | --- | --- |
-| Heart | [cogniveon Wav2Vec2 classifier](https://huggingface.co/cogniveon/eeem069_heart_murmur_classification/tree/716eb534dca3936594ea6421d460fe3bd4839ecb) | Apache-2.0, as declared upstream | Training split and population are insufficiently documented. |
+| Heart | StethoFuse murmur network ([details](MURMUR_FINDING.md)) | Own work; training data ODC-By 1.0 and ICBHI | Misses most murmurs with an unfamiliar stethoscope. |
 | Lungs | [Atakanisik AST-SAM](https://huggingface.co/Atakanisik/ICBHI-AST-SAM/tree/78578463426d11bf38f7279ec3155a4efdadf76a) | MIT | Trained for annotated respiratory cycles; fixed windows and separated tracks change the input domain. |
 
 The lung forward pass reproduces the author's mean-pooled AST embedding and

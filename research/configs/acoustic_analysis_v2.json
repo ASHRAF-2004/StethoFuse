@@ -1,0 +1,30 @@
+{
+  "version": "stethofuse-acoustic-analysis-v2",
+  "models": {
+    "heart": {
+      "id": "stethofuse/murmur-small-cnn",
+      "revision": "stethofuse-murmur-finding-v2:small_cnn-original-physionetlung",
+      "license": "Trained on CirCor (ODC-By 1.0) and PhysioNet 2016 (ODC-By 1.0)",
+      "validation": "Tested once on patients never used for training, see docs/MURMUR_FINDING.md. Clinical performance is not established.",
+      "limits": {
+        "present": -0.052525
+      },
+      "files": {
+        "model.safetensors": "3755b44edda96ca853ef2d7ec7e2dd9e6db060ba4f629abba2869022f61f3a84"
+      },
+      "weights_sha256": "3755b44edda96ca853ef2d7ec7e2dd9e6db060ba4f629abba2869022f61f3a84"
+    },
+    "lung": {
+      "id": "Atakanisik/ICBHI-AST-SAM",
+      "revision": "78578463426d11bf38f7279ec3155a4efdadf76a",
+      "license": "MIT",
+      "validation": "Upstream ICBHI respiratory-cycle classifier; separated-track and fixed-window use require independent validation. Clinical performance is not established.",
+      "files": {
+        "config.json": "a93d525511d77e8ecc933d09674b85099815bbbb417c228a4edd655e252fb9ff",
+        "preprocessor_config.json": "8d04ba5a9c6fca5d39d0de2b1fd05ecf79deb589fbba279728bbebac39934231",
+        "best_sota_model.pth": "19e592b582c6c7ecceabafb904b6a0e9fd82923be44ead962526c6f68edad2ed"
+      },
+      "weights_sha256": "19e592b582c6c7ecceabafb904b6a0e9fd82923be44ead962526c6f68edad2ed"
+    }
+  }
+}

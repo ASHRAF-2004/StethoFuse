@@ -7,7 +7,6 @@ from .clinical_status import targets_for
 
 FINDINGS = {
     "heart": {"present": ("Murmur candidate", "إشارة محتملة إلى نفخة قلبية"),
-              "absent": ("No clear murmur candidate", "لم تظهر إشارة واضحة إلى نفخة قلبية"),
               "uncertain": ("Needs listening review", "يحتاج إلى مراجعة صوتية")},
     "lung": {"neither": ("Neither target sound detected", "لم تُرصد الأصوات المستهدفة"),
              "crackle": ("Crackle candidate", "إشارة محتملة إلى خراخر"),

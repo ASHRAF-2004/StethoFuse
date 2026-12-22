@@ -102,7 +102,8 @@ to a public bucket. They include actual findings, uncertainty, optional owner-vi
 reviewer notes, audio/run references and model hashes. No LLM invents a narrative.
 Browser printing supplies PDF export. The first analysis is capped at 120 seconds
 with explicit coverage for longer files. This preview has no established clinical
-diagnostic performance; see [ACOUSTIC_ANALYSIS.md](docs/ACOUSTIC_ANALYSIS.md).
+diagnostic performance; see [ACOUSTIC_ANALYSIS.md](docs/ACOUSTIC_ANALYSIS.md) and
+[MURMUR_FINDING.md](docs/MURMUR_FINDING.md).
 
 ## Identity and authorization
 

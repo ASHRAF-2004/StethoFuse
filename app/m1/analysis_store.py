@@ -10,8 +10,11 @@ from .analysis_engine import ANALYSIS_VERSION
 class AnalysisStore:
     def analysis(self, identity, result_id):
         result = self.results(identity, result_id)
-        return (result.get("provenance") or {}).get("analysis") or {
-            "version": ANALYSIS_VERSION, "status": "not_analyzed", "components": {}}
+        saved = (result.get("provenance") or {}).get("analysis") or {}
+        # Findings of an older model are not shown: its murmur finding missed every tested murmur. The owner can analyze again.
+        if saved.get("version") == ANALYSIS_VERSION or saved.get("status") in ("queued", "processing"):
+            return saved
+        return {"version": ANALYSIS_VERSION, "status": "not_analyzed", "components": {}}
 
     def request_analysis(self, identity, result_id):
         with self._connection(write=True) as db:

@@ -8,9 +8,9 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-ANALYSIS_VERSION = "stethofuse-acoustic-analysis-v1"
+ANALYSIS_VERSION = "stethofuse-acoustic-analysis-v2"  # v2: new murmur model, judged on the original recording
 MAX_ANALYSIS_SECONDS = 120
-LABELS = {"heart": ("absent", "present", "unknown"),
+LABELS = {"heart": ("absent", "present"),
           "lung": ("neither", "crackle", "wheeze", "both")}
 
 
@@ -34,9 +34,9 @@ def unavailable(code="analysis_unavailable"):
             "completed_at": int(time.time()), "error_code": code, "components": {}}
 
 
-def interpret_windows(kind, windows, threshold=0.70, margin=0.15):
-    """Conservative recording-level summary, keeping all window evidence visible."""
-    labels = LABELS[kind]
+def interpret_windows(windows, threshold=0.70, margin=0.15):
+    """Conservative recording-level lung summary, keeping all window evidence visible."""
+    labels = LABELS["lung"]
     accepted = []
     for row in windows:
         scores = row["scores"]
@@ -47,15 +47,11 @@ def interpret_windows(kind, windows, threshold=0.70, margin=0.15):
         ordered = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
         index = ordered[0]
         clear = scores[index] >= threshold and scores[index] - scores[ordered[1]] >= margin
-        row["finding"] = labels[index] if clear and labels[index] != "unknown" else "uncertain"
+        row["finding"] = labels[index] if clear else "uncertain"
         if row["finding"] != "uncertain":
             accepted.append(row["finding"])
     if not windows:
         return "uncertain"
-    if kind == "heart":
-        if "present" in accepted:
-            return "present"
-        return "absent" if len(accepted) == len(windows) else "uncertain"
     crackle = any(v in ("crackle", "both") for v in accepted)
     wheeze = any(v in ("wheeze", "both") for v in accepted)
     if crackle and wheeze:
@@ -87,51 +83,73 @@ class AnalysisEngine:
 
     def _load(self, kind):
         import torch
-        from transformers import (ASTConfig, ASTFeatureExtractor, ASTModel,
-                                  Wav2Vec2Config, Wav2Vec2FeatureExtractor,
-                                  Wav2Vec2ForSequenceClassification)
         config = self.manifest["models"][kind]
         folder = self.root / kind
         for name, digest in config["files"].items():
             checked_file(folder, name, digest)
         if kind == "heart":
-            model = Wav2Vec2ForSequenceClassification.from_pretrained(
-                folder, local_files_only=True, use_safetensors=True,
-                config=Wav2Vec2Config.from_pretrained(folder, local_files_only=True))
-            actual = tuple(model.config.id2label[i].lower() for i in range(3))
-            if actual != LABELS[kind]:
-                raise AnalysisError("model_labels_mismatch")
-            processor = Wav2Vec2FeatureExtractor.from_pretrained(folder, local_files_only=True)
-        else:
-            class RespiratoryAST(torch.nn.Module):
-                def __init__(self):
-                    super().__init__()
-                    self.ast = ASTModel(ASTConfig.from_pretrained(folder, local_files_only=True))
-                    self.classifier = torch.nn.Sequential(torch.nn.Dropout(0.3), torch.nn.Linear(768, 4))
+            from safetensors.torch import load_file
+            from .murmur_model import MurmurModel
+            return MurmurModel(load_file(folder / "model.safetensors"), **config["limits"])
+        from transformers import ASTConfig, ASTFeatureExtractor, ASTModel
 
-                def forward(self, input_values):
-                    return self.classifier(self.ast(input_values).last_hidden_state.mean(dim=1))
-            model = RespiratoryAST()
-            weights = torch.load(folder / "best_sota_model.pth", map_location="cpu", weights_only=True, mmap=True)
-            model.load_state_dict(weights, strict=True)
-            processor = ASTFeatureExtractor.from_pretrained(folder, local_files_only=True)
+        class RespiratoryAST(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.ast = ASTModel(ASTConfig.from_pretrained(folder, local_files_only=True))
+                self.classifier = torch.nn.Sequential(torch.nn.Dropout(0.3), torch.nn.Linear(768, 4))
+
+            def forward(self, input_values):
+                return self.classifier(self.ast(input_values).last_hidden_state.mean(dim=1))
+        model = RespiratoryAST()
+        weights = torch.load(folder / "best_sota_model.pth", map_location="cpu", weights_only=True, mmap=True)
+        model.load_state_dict(weights, strict=True)
+        processor = ASTFeatureExtractor.from_pretrained(folder, local_files_only=True)
         model.eval()
         for parameter in model.parameters():
             parameter.requires_grad_(False)
         return model, processor
 
-    def predict(self, kind, samples, sample_rate):
+    @staticmethod
+    def usable(samples, sample_rate, least_seconds):
+        """The checked signal, or None when it is too short or silent."""
         import numpy as np
-        import torch
-        from scipy.signal import resample_poly
         signal = np.asarray(samples, dtype=np.float32)
         if signal.ndim != 1 or not 0 < len(signal) <= sample_rate * MAX_ANALYSIS_SECONDS or not np.isfinite(signal).all():
             raise AnalysisError("invalid_analysis_audio")
-        if len(signal) < sample_rate or float(np.sqrt(np.mean(signal.astype(np.float64) ** 2))) < 1e-7:
+        if len(signal) < sample_rate * least_seconds or float(np.sqrt(np.mean(signal.astype(np.float64) ** 2))) < 1e-7:
+            return None
+        return signal
+
+    def murmur(self, original, sample_rate):
+        """Finding and window evidence from the original recording: separation removes sound above 250 Hz that murmurs need."""
+        from .murmur_model import RATE, WINDOW
+        if sample_rate != RATE:
+            raise AnalysisError("invalid_analysis_audio")
+        signal = self.usable(original, sample_rate, WINDOW / RATE)
+        if signal is None:
+            return "uncertain", []
+        model = self.loaded["heart"]
+        starts, values = model.scores(signal)
+        if not all(math.isfinite(v) for v in values):
+            raise AnalysisError("invalid_model_output")
+        rows = []
+        for start, value in zip(starts, map(float, values)):
+            score = 1 / (1 + math.exp(-value))
+            rows.append({"start_seconds": round(start / RATE, 4), "end_seconds": round((start + WINDOW) / RATE, 4),
+                         "scores": [round(1 - score, 7), round(score, 7)], "finding": model.finding(value)})
+        return model.finding(float(values.mean())), rows
+
+    def predict_lung(self, samples, sample_rate):
+        import numpy as np
+        import torch
+        from scipy.signal import resample_poly
+        signal = self.usable(samples, sample_rate, 1)
+        if signal is None:
             return []
         divisor = math.gcd(sample_rate, 16000)
         signal = resample_poly(signal, 16000 // divisor, sample_rate // divisor).astype(np.float32)
-        model, processor = self.loaded[kind]
+        model, processor = self.loaded["lung"]
         windows = []
         for start in range(0, len(signal), 128000):
             chunk = signal[start:start + 128000]
@@ -139,13 +157,11 @@ class AnalysisEngine:
                 break
             # Reproduce the respiratory model's documented cyclic padding only.
             source_length = len(chunk)
-            if kind == "lung" and source_length < 128000:
+            if source_length < 128000:
                 chunk = np.tile(chunk, math.ceil(128000 / source_length))[:128000]
             inputs = processor(chunk, sampling_rate=16000, return_tensors="pt")
             with torch.inference_mode():
-                output = model(**inputs) if kind == "heart" else model(inputs["input_values"])
-                logits = output.logits if kind == "heart" else output
-                scores = torch.softmax(logits[0], dim=-1).tolist()
+                scores = torch.softmax(model(inputs["input_values"])[0], dim=-1).tolist()
             windows.append({"start_seconds": round(start / 16000, 4),
                             "end_seconds": round((start + source_length) / 16000, 4),
                             "scores": [round(v, 7) for v in scores]})
@@ -162,7 +178,7 @@ class AnalysisEngine:
                   "source_sha256": source_hashes, "sample_rate_hz": sample_rate,
                   "duration_seconds": round(duration, 4), "analyzed_seconds": round(coverage, 4),
                   "score_type": "uncalibrated_model_score", "disease_prediction": None}
-        for index, kind in enumerate(LABELS):
+        for kind in LABELS:
             entry = self.manifest["models"][kind]
             component = {"model_id": entry["id"], "revision": entry["revision"],
                          "weights_sha256": entry["weights_sha256"],
@@ -171,14 +187,18 @@ class AnalysisEngine:
             try:
                 if kind not in self.loaded:
                     raise AnalysisError("model_unavailable")
-                windows = self.predict(kind, separated[index], sample_rate)
-                raw_windows = self.predict(kind, original, sample_rate)
-                finding = interpret_windows(kind, windows)
-                raw_finding = interpret_windows(kind, raw_windows)
-                component.update({"windows": windows, "original_windows": raw_windows,
-                                  "separated_finding": finding, "original_finding": raw_finding,
-                                  "track_agreement": finding == raw_finding,
-                                  "finding": finding if finding == raw_finding else "uncertain"})
+                if kind == "heart":
+                    finding, windows = self.murmur(original, sample_rate)
+                    component.update({"windows": windows, "original_finding": finding, "finding": finding})
+                else:
+                    windows = self.predict_lung(separated[1], sample_rate)
+                    raw_windows = self.predict_lung(original, sample_rate)
+                    finding = interpret_windows(windows)
+                    raw_finding = interpret_windows(raw_windows)
+                    component.update({"windows": windows, "original_windows": raw_windows,
+                                      "separated_finding": finding, "original_finding": raw_finding,
+                                      "track_agreement": finding == raw_finding,
+                                      "finding": finding if finding == raw_finding else "uncertain"})
                 if not windows:
                     component["status"] = "insufficient_evidence"
             except Exception:
