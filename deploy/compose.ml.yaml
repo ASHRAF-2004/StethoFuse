@@ -3,6 +3,8 @@ services:
   api:
     environment:
       STETHOFUSE_SEPARATION_ENABLED: "1"
+      # penn, or convtasnet to roll back; the API and the worker must use the same value.
+      STETHOFUSE_SEPARATOR: ${STETHOFUSE_SEPARATOR:-penn}
   ml-worker:
     build:
       context: ..
@@ -15,6 +17,8 @@ services:
     environment:
       STETHOFUSE_M1_DATABASE: /var/lib/stethofuse/data/m1.sqlite3
       STETHOFUSE_M1_PRIVATE_STORAGE: /var/lib/stethofuse/private
+      STETHOFUSE_SEPARATOR: ${STETHOFUSE_SEPARATOR:-penn}
+      STETHOFUSE_PENN_DIR: /var/lib/stethofuse/models/penn
       STETHOFUSE_MODEL_CHECKPOINT: /var/lib/stethofuse/models/stethofuse-tcn-small-hls-refit-waveform-v2/endpoint.pt
       STETHOFUSE_SEPARATOR_SPEC: /var/lib/stethofuse/models/stethofuse-tcn-small-hls-refit-waveform-v2/final_separator_v2.json
     volumes:
