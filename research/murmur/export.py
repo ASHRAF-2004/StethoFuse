@@ -29,7 +29,7 @@ def main() -> None:
     manifest["models"]["heart"] = {
         "id": "stethofuse/murmur-small-cnn", "revision": f"{CONFIG['protocol']}:{run}", "license": "Trained on CirCor (ODC-By 1.0) and PhysioNet 2016 (ODC-By 1.0)",
         "validation": "Tested once on patients never used for training, see docs/MURMUR_FINDING.md. Clinical performance is not established.",
-        "limits": {"present": round(limits["present"], 6), "absent": round(limits["absent"], 6)},
+        "limits": {"present": round(limits["present"], 6)},
         "files": {"model.safetensors": digest}, "weights_sha256": digest}
     shutil.copytree(old / "lung", target / "lung")
     text = json.dumps(manifest, indent=2) + "\n"

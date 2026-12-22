@@ -7,8 +7,7 @@
       "license": "Trained on CirCor (ODC-By 1.0) and PhysioNet 2016 (ODC-By 1.0)",
       "validation": "Tested once on patients never used for training, see docs/MURMUR_FINDING.md. Clinical performance is not established.",
       "limits": {
-        "present": -0.052525,
-        "absent": -0.734813
+        "present": -0.052525
       },
       "files": {
         "model.safetensors": "3755b44edda96ca853ef2d7ec7e2dd9e6db060ba4f629abba2869022f61f3a84"

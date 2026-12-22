@@ -116,54 +116,25 @@ def mixed(heart: np.ndarray, lung: np.ndarray, lung_db: float) -> np.ndarray:
     return (heart / (heart.std() + 1e-9) + lung / (lung.std() + 1e-9) * 10 ** (lung_db / 20)).astype(np.float32)
 
 
-def audio(row: dict, heart_track: bool = False) -> np.ndarray:
-    if heart_track:
-        return np.load(WORK / "heart" / f"{Path(row['file']).stem}.npy")
-    return load_mono(row["file"], RATE)
-
-
-def signals(rows: list[dict], heart_track: bool = False) -> list[np.ndarray]:
+def signals(rows: list[dict]) -> list[np.ndarray]:
     """Training audio from the 4 kHz cache; `data cache` writes it once."""
-    names = json.loads((WORK / "cache/index.json").read_text())["heart" if heart_track else "original"]
-    store = np.load(WORK / "cache" / ("heart.npy" if heart_track else "original.npy"), mmap_mode="r")
-    return [np.array(store[slice(*names[r["file"]])]) for r in rows]
+    places = json.loads((WORK / "cache/index.json").read_text())["original"]
+    store = np.load(WORK / "cache/original.npy", mmap_mode="r")
+    return [np.array(store[slice(*places[r["file"]])]) for r in rows]
 
 
 def cache_signals() -> None:
-    index, folder = {}, WORK / "cache"
-    folder.mkdir(parents=True, exist_ok=True)
-    train = circor_split()[0]
-    for name, rows in (("original", train + physionet()), ("heart", train)):
-        parts = [audio(r, name == "heart")[:120 * RATE] for r in rows]
-        ends = np.cumsum([len(p) for p in parts]).tolist()
-        index[name] = {r["file"]: [e - len(p), e] for r, p, e in zip(rows, parts, ends)}
-        np.save(folder / f"{name}.npy", np.concatenate(parts))
-    (folder / "index.json").write_text(json.dumps(index))
-
-
-def cache_heart_tracks(shard: int, shards: int) -> None:
-    """Save the app's PENN heart track of every CirCor training recording."""
-    import torch
-    sys.path.insert(0, str(ROOT))
-    from app.m1.penn_model import PennSeparator
-    separator = PennSeparator(RELEASE / "comparators/penn/app-files")
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = separator.model.to(device)
-    model.device = device
-    time_mask, frequency_mask = separator.time_mask.to(device), separator.frequency_mask.to(device)
-    separator.model = lambda x, _t, _f: [None, model(x.to(device), time_mask, frequency_mask)[1].cpu()]
-    (WORK / "heart").mkdir(parents=True, exist_ok=True)
-    rows = circor_split()[0]
-    for row in rows[shard::shards]:
-        target = WORK / "heart" / f"{Path(row['file']).stem}.npy"
-        if not target.exists():
-            np.save(target, separator.separate(audio(row)[:120 * RATE])[0][0])
+    rows = circor_split()[0] + physionet()
+    parts = [load_mono(r["file"], RATE)[:120 * RATE] for r in rows]
+    ends = np.cumsum([len(p) for p in parts]).tolist()
+    (WORK / "cache").mkdir(parents=True, exist_ok=True)
+    np.save(WORK / "cache/original.npy", np.concatenate(parts))
+    (WORK / "cache/index.json").write_text(json.dumps(
+        {"original": {r["file"]: [e - len(p), e] for r, p, e in zip(rows, parts, ends)}}))
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "heart":
-        cache_heart_tracks(int(sys.argv[2]), int(sys.argv[3]))
-    elif sys.argv[1] == "cache":
+    if sys.argv[1] == "cache":
         cache_signals()
     else:
         train, held = circor_split()

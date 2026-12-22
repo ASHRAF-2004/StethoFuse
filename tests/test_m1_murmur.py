@@ -11,7 +11,7 @@ from app.m1.murmur_model import RATE, WINDOW, MurmurModel, SmallCnn, windows  # 
 def model():
     torch.manual_seed(1)
     weights = {f"fold{i}.{k}": v for i in range(2) for k, v in SmallCnn().state_dict().items()}
-    return MurmurModel(weights, present=1.0, absent=-1.0)
+    return MurmurModel(weights, present=1.0)
 
 
 @pytest.fixture
@@ -25,12 +25,10 @@ def noise(seconds):
     return np.random.default_rng(3).normal(size=int(seconds * RATE)).astype(np.float32)
 
 
-def test_limits_give_three_findings_and_must_be_ordered(model):
-    assert [model.finding(v) for v in (1.0, 0.99, -1.0, -1.01)] == ["present", "uncertain", "uncertain", "absent"]
+def test_a_low_score_never_says_there_is_no_murmur(model):
+    assert [model.finding(v) for v in (1.0, 0.99, -100.0)] == ["present", "uncertain", "uncertain"]
     with pytest.raises(ValueError):
-        MurmurModel({f"a.{k}": v for k, v in SmallCnn().state_dict().items()}, present=-1.0, absent=1.0)
-    with pytest.raises(ValueError):
-        MurmurModel({}, present=1.0, absent=-1.0)
+        MurmurModel({}, present=1.0)
 
 
 def test_windows_reach_the_last_sample():

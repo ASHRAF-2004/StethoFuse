@@ -1,5 +1,5 @@
-"""Patient-wise cross-validation of one candidate on training patients. usage: train NAME-INPUT-EXTRA ...
-NAME small_cnn|cnn14, INPUT original|heart, EXTRA none|physionet|physionetlung. The number of epochs is fixed before the run."""
+"""Patient-wise cross-validation of one candidate on training patients. usage: train none|physionet|physionetlung ...
+The large network and the separated-track input lost; their code is in commit 66f7a10. The number of epochs is fixed before the run."""
 from __future__ import annotations
 
 import json
@@ -12,11 +12,10 @@ import torch
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
-from .data import CONFIG, RATE, RELEASE, WORK, circor_split, load_mono, lung_files, mixed, physionet, signals
-from .model import WINDOW, FineTunedCnn14, SmallCnn, windows
+from .data import CONFIG, RATE, WORK, circor_split, load_mono, lung_files, mixed, physionet, signals
+from app.m1.murmur_model import WINDOW, SmallCnn, windows
 
-SETTINGS = {"small_cnn": {"epochs": 30, "batch": 64, "rate": 1e-3, "decay": 1e-2},
-            "cnn14": {"epochs": 12, "batch": 32, "rate": 1e-4, "decay": 1e-2}}
+EPOCHS, BATCH, LEARNING_RATE = 30, 64, 1e-3
 WINDOWS_PER_EPOCH = 3200
 
 
@@ -37,9 +36,8 @@ class NativeBatchNorm(torch.nn.BatchNorm2d):
             return super().forward(x)
 
 
-def build(name: str):
-    model = SmallCnn() if name == "small_cnn" else FineTunedCnn14(
-        RELEASE / "clinical-data-20261120/panns/Cnn14_16k_mAP=0.438.pth")
+def build():
+    model = SmallCnn()
     for module in model.modules():
         if type(module) is torch.nn.BatchNorm2d:
             module.__class__ = NativeBatchNorm
@@ -95,8 +93,8 @@ def score(model, recordings, device, size=64) -> list[float]:
     return (np.bincount(owner, np.concatenate(logits)) / np.bincount(owner)).tolist()
 
 
-def run(name: str, source: str, extra: str, fold: int) -> dict:
-    started, spec = time.time(), SETTINGS[name]
+def run(extra: str, fold: int) -> dict:
+    started = time.time()
     device = "cuda"
     seed = CONFIG["seed"] + fold
     torch.manual_seed(seed)
@@ -106,24 +104,23 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
     held = [r for r in rows if folds[r["patient"]] == fold]
     outside = physionet()
     outside_held = [r for i, r in enumerate(outside) if i % 5 == fold]
-    heart = source == "heart"
-    main = Sampler(fit, signals(fit, heart), seed)
+    main = Sampler(fit, signals(fit), seed)
     side = None
     if extra.startswith("physionet"):
         side_rows = [r for i, r in enumerate(outside) if i % 5 != fold]
         side = Sampler(side_rows, signals(side_rows), seed)
     lungs = [load_mono(f, RATE)[:60 * RATE] for f in lung_files("train")] if extra.endswith("lung") else []
     lung_rng = random.Random(seed)
-    model = build(name).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=spec["rate"], weight_decay=spec["decay"])
-    steps = WINDOWS_PER_EPOCH // spec["batch"] * spec["epochs"]
-    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, spec["rate"], total_steps=steps, pct_start=0.1)
+    model = build().to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=1e-2)
+    steps = WINDOWS_PER_EPOCH // BATCH * EPOCHS
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, LEARNING_RATE, total_steps=steps, pct_start=0.1)
     loss_of = torch.nn.BCEWithLogitsLoss()
     model.train()
     for step in range(steps):
-        x, y = main.draw(spec["batch"])
+        x, y = main.draw(BATCH)
         if side and step % 3 == 2:  # one batch in three
-            x, y = side.draw(spec["batch"])
+            x, y = side.draw(BATCH)
         if lungs:
             for n in range(0, len(x), 4):  # half of the windows: one murmur and one normal of every four
                 for k in (n, n + 1):
@@ -138,17 +135,16 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
         optimizer.step()
         schedule.step()
         if step % 300 == 299:
-            print(name, source, extra, fold, f"step {step + 1}/{steps}, {time.time() - started:.0f} s, loss {loss.item():.3f}", file=sys.stderr, flush=True)
-    scores = score(model, signals(held, heart), device)
-    result = {"candidate": name, "input": source, "extra": extra, "fold": fold, "seconds": 0,
+            print(extra, fold, f"step {step + 1}/{steps}, {time.time() - started:.0f} s, loss {loss.item():.3f}", file=sys.stderr, flush=True)
+    scores = score(model, signals(held), device)
+    result = {"extra": extra, "fold": fold, "seconds": 0,
               "rows": [[r["patient"], r["file"].replace("\\", "/").rsplit("/", 1)[1], r["label"], s] for r, s in zip(held, scores)],
               "auroc": roc_auc_score([r["label"] for r in held], scores)}
-    if not heart:
-        side_scores = score(model, signals(outside_held), device)
-        result["physionet"] = [[r["source"], r["label"], s] for r, s in zip(outside_held, side_scores)]
-        result["physionet_auroc"] = roc_auc_score([r["label"] for r in outside_held], side_scores)
+    side_scores = score(model, signals(outside_held), device)
+    result["physionet"] = [[r["source"], r["label"], s] for r, s in zip(outside_held, side_scores)]
+    result["physionet_auroc"] = roc_auc_score([r["label"] for r in outside_held], side_scores)
     result["seconds"] = round(time.time() - started)
-    folder = WORK / "runs" / f"{name}-{source}-{extra}"
+    folder = WORK / "runs" / f"small_cnn-original-{extra}"
     folder.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), folder / f"fold{fold}.pt")
     (folder / f"fold{fold}.json").write_text(json.dumps(result))
@@ -156,9 +152,8 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
 
 
 if __name__ == "__main__":
-    for spec in sys.argv[1:]:
-        candidate, track, more = spec.split("-")
+    for more in sys.argv[1:]:
         for number in range(CONFIG["patients"]["folds"]):
-            if not (WORK / "runs" / spec / f"fold{number}.json").exists():
-                out = run(candidate, track, more, number)
+            if not (WORK / "runs" / f"small_cnn-original-{more}" / f"fold{number}.json").exists():
+                out = run(more, number)
                 print({k: v for k, v in out.items() if k not in ("rows", "physionet")}, flush=True)

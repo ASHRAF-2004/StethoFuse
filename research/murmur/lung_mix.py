@@ -28,7 +28,7 @@ def main() -> None:
         present, absent = thresholds(load(run)[0])
         nets = []
         for fold in range(CONFIG["patients"]["folds"]):
-            net = build(run.split("-")[0])
+            net = build()
             net.load_state_dict(torch.load(WORK / "runs" / run / f"fold{fold}.pt", map_location="cpu", weights_only=True))
             nets.append(net.cuda())
         print(run, "lung recording alone shown as murmur: %.2f" % np.mean(np.mean([score(n, lungs, "cuda") for n in nets], axis=0) >= present))

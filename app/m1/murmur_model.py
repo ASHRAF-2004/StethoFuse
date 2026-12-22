@@ -1,7 +1,7 @@
 """Murmur network trained for this project on CirCor patients (research/murmur, docs/MURMUR_FINDING.md).
 
 Several copies, each trained on a different part of the training patients, look at 5-second windows of the recording.
-The mean score of all windows and copies is compared with two limits that were fixed on training patients.
+The mean score of all windows and copies is compared with a limit that was fixed on training patients.
 """
 from __future__ import annotations
 
@@ -70,11 +70,9 @@ def windows(signal: np.ndarray) -> tuple[list[int], np.ndarray]:
 
 
 class MurmurModel:
-    def __init__(self, weights: dict[str, torch.Tensor], present: float, absent: float):
-        """weights: "<copy>.<parameter>" for every copy; present and absent: mean-score limits."""
-        if not absent <= present:
-            raise ValueError("invalid_murmur_limits")
-        self.present, self.absent, self.copies = present, absent, []
+    def __init__(self, weights: dict[str, torch.Tensor], present: float):
+        """weights: "<copy>.<parameter>" for every copy; present: mean-score limit."""
+        self.present, self.copies = present, []
         for name in sorted({key.split(".", 1)[0] for key in weights}):
             network = SmallCnn()
             network.load_state_dict({k.split(".", 1)[1]: v for k, v in weights.items() if k.startswith(name + ".")}, strict=True)
@@ -83,7 +81,8 @@ class MurmurModel:
             raise ValueError("missing_murmur_weights")
 
     def finding(self, score: float) -> str:
-        return "present" if score >= self.present else "absent" if score < self.absent else "uncertain"
+        # Never "absent": with another stethoscope 78% of valve-disease recordings scored low (docs/MURMUR_FINDING.md).
+        return "present" if score >= self.present else "uncertain"
 
     def scores(self, signal: np.ndarray) -> tuple[list[int], np.ndarray]:
         """Start sample and mean score of every window."""
