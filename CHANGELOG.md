@@ -2,6 +2,11 @@
 
 Changes use dates and immutable source/release identities, not invented semantic versions. Historical experiments remain in `docs/`.
 
+## 2026-12-23
+
+- Released live from branch `release/guest-20261222` (`e4219dc`): guest access, the quarter lung mix and the calm start. Server `20261222T215950Z-a48c5df6a57e`, website `20261222T220141Z-eceb15b5c32a` (times in UTC). Database schema 3 and stored data are unchanged.
+- A complete guest visit on the live website passed, and its data was deleted at sign-out. A visitor who signed out during a separation lost access at once; the data was deleted about two minutes later.
+
 ## 2026-12-22
 
 - Heart and lung separation now uses PENN (Wang et al., 2026), with credit to its authors. The heart track keeps sound below 250 Hz. The lung track mixes PENN's lung output with the filtered recording, 60-1200 Hz.
@@ -10,8 +15,8 @@ Changes use dates and immutable source/release identities, not invented semantic
 - The public listening sample, website questions, README and architecture describe PENN.
 - Released live as `20261222T012115Z-d933d9e6c48b` from branch `release/penn-20261222` (`b6a9b4f`): the previous live version plus PENN. Database schema 3 and stored data are unchanged.
 - New murmur model, trained for this project. In a one-time test it found 45 of 50 murmurs with 18 false alarms in 200 patients; the earlier model found 0 of 60. The app no longer says "No clear murmur". With another stethoscope most murmurs are still missed. Released live as `20261222T083517Z-a857b863f1a8` from branch `release/penn-20261222` (`a25cfb4`). See [MURMUR_FINDING.md](docs/MURMUR_FINDING.md).
-- Guest access: a visitor can try the real application without an account, as healthcare staff and as audio analyst. Everything is deleted at sign-out or after three hours. **Not live yet.** See [GUEST_ACCESS.md](docs/GUEST_ACCESS.md).
-- Less heartbeat in the lung sound, and loud starts are turned down. The lung mix is now one quarter filtered recording instead of one half. **Not live yet.** See [SOUND_CLEANUP.md](docs/SOUND_CLEANUP.md).
+- Guest access: a visitor can try the real application without an account, as healthcare staff and as audio analyst. Everything is deleted at sign-out or after three hours. See [GUEST_ACCESS.md](docs/GUEST_ACCESS.md).
+- Less heartbeat in the lung sound, and loud starts are turned down. The lung mix is now one quarter filtered recording instead of one half. See [SOUND_CLEANUP.md](docs/SOUND_CLEANUP.md).
 - Case details and the patient board are in `main` but **not live**. They need database schema 4 and their own reviewed release.
 
 ## 2026-11-05

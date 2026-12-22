@@ -1,6 +1,6 @@
 # Less heartbeat in the lung sound, and calmer starts
 
-Changed on 22 December 2026 after listening tests by the owner. The owner heard heartbeats in the lung sound,
+Changed on 22 December 2026 after listening tests by the owner. Live since 23 December 2026. The owner heard heartbeats in the lung sound,
 some lung sound in the heart sound, and loud noise at the start of recordings. The code is in
 `app/m1/penn_model.py`; the model version is `penn-250hz-60hz-lung-mix-0.25-v2`.
 
