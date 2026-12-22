@@ -82,26 +82,17 @@ def augment(x: torch.Tensor) -> torch.Tensor:
 
 
 @torch.inference_mode()
-def score(model, signals, device) -> list[float]:
-    """Mean window logit per recording."""
+def score(model, recordings, device, size=64) -> list[float]:
+    """Mean window logit per recording. One fixed batch size: the AMD driver compiles new code for every new size."""
     model.eval()
-    out, batch, owner = np.zeros(len(signals)), [], []
-    counts = np.zeros(len(signals))
-
-    def flush():
-        logits = model(torch.from_numpy(np.concatenate(batch)).to(device)).cpu().numpy()
-        np.add.at(out, np.concatenate(owner), logits)
-        batch.clear(), owner.clear()
-
-    for i, x in enumerate(signals):
-        w = windows(x)
-        batch.append(w), owner.append(np.full(len(w), i))
-        counts[i] = len(w)
-        if sum(map(len, batch)) >= 96:
-            flush()
-    if batch:
-        flush()
-    return (out / counts).tolist()
+    parts = [windows(x) for x in recordings]
+    owner = np.repeat(np.arange(len(parts)), [len(p) for p in parts])
+    flat, logits = np.concatenate(parts), []
+    for start in range(0, len(flat), size):
+        batch = flat[start:start + size]
+        full = np.concatenate([batch, np.repeat(batch[:1], size - len(batch), axis=0)])
+        logits.append(model(torch.from_numpy(full).to(device)).cpu().numpy()[:len(batch)])
+    return (np.bincount(owner, np.concatenate(logits)) / np.bincount(owner)).tolist()
 
 
 def run(name: str, source: str, extra: str, fold: int) -> dict:
@@ -138,6 +129,8 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
         torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
         optimizer.step()
         schedule.step()
+        if step % 300 == 299:
+            print(name, source, extra, fold, f"step {step + 1}/{steps}, {time.time() - started:.0f} s, loss {loss.item():.3f}", file=sys.stderr, flush=True)
     scores = score(model, signals(held, heart), device)
     result = {"candidate": name, "input": source, "extra": extra, "fold": fold, "seconds": 0,
               "rows": [[r["patient"], r["file"].replace("\\", "/").rsplit("/", 1)[1], r["label"], s] for r, s in zip(held, scores)],
