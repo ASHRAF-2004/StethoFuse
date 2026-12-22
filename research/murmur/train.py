@@ -1,5 +1,5 @@
 """Patient-wise cross-validation of one candidate on training patients. usage: train NAME-INPUT-EXTRA ...
-NAME small_cnn|cnn14, INPUT original|heart, EXTRA none|physionet. The number of epochs is fixed before the run."""
+NAME small_cnn|cnn14, INPUT original|heart, EXTRA none|physionet|physionetlung. The number of epochs is fixed before the run."""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ import torch
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
-from .data import CONFIG, RELEASE, WORK, circor_split, physionet, signals
+from .data import CONFIG, RATE, RELEASE, WORK, circor_split, load_mono, lung_files, mixed, physionet, signals
 from .model import WINDOW, FineTunedCnn14, SmallCnn, windows
 
 SETTINGS = {"small_cnn": {"epochs": 30, "batch": 64, "rate": 1e-3, "decay": 1e-2},
@@ -109,9 +109,11 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
     heart = source == "heart"
     main = Sampler(fit, signals(fit, heart), seed)
     side = None
-    if extra == "physionet":
+    if extra.startswith("physionet"):
         side_rows = [r for i, r in enumerate(outside) if i % 5 != fold]
         side = Sampler(side_rows, signals(side_rows), seed)
+    lungs = [load_mono(f, RATE)[:60 * RATE] for f in lung_files("train")] if extra.endswith("lung") else []
+    lung_rng = random.Random(seed)
     model = build(name).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=spec["rate"], weight_decay=spec["decay"])
     steps = WINDOWS_PER_EPOCH // spec["batch"] * spec["epochs"]
@@ -122,6 +124,12 @@ def run(name: str, source: str, extra: str, fold: int) -> dict:
         x, y = main.draw(spec["batch"])
         if side and step % 3 == 2:  # one batch in three
             x, y = side.draw(spec["batch"])
+        if lungs:
+            for n in range(0, len(x), 4):  # half of the windows: one murmur and one normal of every four
+                for k in (n, n + 1):
+                    sound = lung_rng.choice(lungs)
+                    start = lung_rng.randrange(max(1, len(sound) - WINDOW + 1))
+                    x[k] = mixed(x[k], sound[start:start + WINDOW], lung_rng.uniform(-20, 3))
         x, y = augment(torch.from_numpy(x).to(device)), torch.from_numpy(y).to(device)
         loss = loss_of(model(x), y * 0.95 + 0.025)
         optimizer.zero_grad(set_to_none=True)

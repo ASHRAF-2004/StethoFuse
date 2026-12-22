@@ -1,4 +1,4 @@
-"""Patients, labels, split and cached 4 kHz audio for the murmur finding (research/configs/murmur_finding_v1.json)."""
+"""Patients, labels, split and cached 4 kHz audio for the murmur finding (research/configs/murmur_finding_v2.json)."""
 from __future__ import annotations
 
 import csv
@@ -13,7 +13,7 @@ import numpy as np
 from research.clinical.audio import load_mono
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG = json.loads((ROOT / "research/configs/murmur_finding_v1.json").read_text(encoding="utf-8"))
+CONFIG = json.loads((ROOT / "research/configs/murmur_finding_v2.json").read_text(encoding="utf-8"))
 RELEASE = ROOT.parents[1] / "OwnerRelease"
 DATA = RELEASE / "clinical-data-20261120/extracted"
 WORK = RELEASE / "murmur-v1"
@@ -98,6 +98,20 @@ def bmdhs() -> list[dict]:
                 rows += [{"patient": f"bmdhs:{row['patient_id']}", "label": int(disease), "source": "bmdhs", "file": str(f)}
                          for f in found[:1]]
     return rows
+
+
+def lung_files(part: str) -> list[Path]:
+    """ICBHI recordings of the official 'train' or 'test' part (different patients)."""
+    table = RELEASE / "analysis-20261109/evaluation-data/ICBHI_challenge_train_test.txt"
+    names = [line.split() for line in table.read_text().splitlines() if line.strip()]
+    folder = DATA / "icbhi/ICBHI_final_database"
+    return [folder / f"{name}.wav" for name, kind in sorted(names) if kind == part and (folder / f"{name}.wav").exists()]
+
+
+def mixed(heart: np.ndarray, lung: np.ndarray, lung_db: float) -> np.ndarray:
+    """Heart recording plus a lung recording at the given loudness relative to it."""
+    lung = np.resize(lung, len(heart))
+    return (heart / (heart.std() + 1e-9) + lung / (lung.std() + 1e-9) * 10 ** (lung_db / 20)).astype(np.float32)
 
 
 def audio(row: dict, heart_track: bool = False) -> np.ndarray:

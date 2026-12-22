@@ -1,0 +1,72 @@
+{
+  "protocol": "stethofuse-murmur-finding-v2",
+  "written": "2026-12-22, after training-patient results of the first three candidates and before any test patient or BMD-HS recording was scored",
+  "question": "Can the heart finding report a murmur in patients who have one, without false murmurs and without reassuring a patient who has one?",
+  "reason": "The current heart model reported 0 of 60 murmurs and showed 12 of those 60 as 'no clear murmur' (docs/ACOUSTIC_ANALYSIS.md).",
+  "seed": 20261222,
+  "sample_rate_hz": 4000,
+  "window_seconds": 5.0,
+  "hop_seconds": 2.5,
+  "band_hz": [
+    25,
+    800
+  ],
+  "patients": {
+    "dataset": "CirCor DigiScope 1.0.3; murmur Present or Absent. Unknown is left out.",
+    "grouping": "Patient IDs joined by Additional ID are one patient. Patients with different labels at different visits are used for training only.",
+    "training_only": "The 120 patients of the 22 December findings check, because their results were already seen.",
+    "test": {
+      "present": 50,
+      "absent": 200
+    },
+    "test_recording": "One per patient: the most audible location for a murmur patient, a random location otherwise.",
+    "folds": 5
+  },
+  "training_labels": "A recording of a murmur patient counts as present only when its location is in 'Murmur locations'; other locations of that patient are left out.",
+  "candidates": {
+    "small_cnn": "Small convolutional network on log-mel windows, trained from random weights.",
+    "cnn14": "PANNs CNN14 16 kHz audio network, fine-tuned.",
+    "inputs": [
+      "original recording",
+      "separated heart track",
+      "both"
+    ],
+    "extra_training_data": [
+      "none",
+      "PhysioNet 2016 normal and abnormal records as weak labels",
+      "PhysioNet and mixed-in lung recordings"
+    ]
+  },
+  "comparison_only": "The current heart model with a new threshold. Its upstream training data are not documented and may contain the test patients, so it cannot be selected.",
+  "selection": "Highest out-of-fold AUROC on training patients (one score per recording). Among candidates within 0.01 of the highest, the highest AUROC with an equally loud lung sound mixed in decides.",
+  "decision_rule": {
+    "present": "Score at or above the lowest threshold with at most 0.08 false murmurs in out-of-fold training recordings.",
+    "absent": "Score below the highest threshold that leaves at most 0.06 of murmur recordings under it.",
+    "uncertain": "Everything between."
+  },
+  "pass_bar_test_patients": {
+    "min_auroc_ci_low": 0.7,
+    "min_murmur_patients_shown_present": 0.7,
+    "max_no_murmur_patients_shown_present": 0.15,
+    "max_murmur_patients_shown_absent": 0.1
+  },
+  "pass_bar_other_hospital": {
+    "dataset": "BMD-HS adults from another country and stethoscope. Not used for training or selection. Labels are valve diseases, not murmurs, so valve disease is only a stand-in for a murmur.",
+    "patient_score": "Mean over the patient's recordings; shown rates are per recording.",
+    "min_auroc_ci_low": 0.7,
+    "max_normal_recordings_shown_present": 0.2
+  },
+  "test_use": "The test patients and BMD-HS are scored once, by the selected model, through the app's own separation and analysis code.",
+  "result_rule": "The first two bars pass: the new model replaces the current heart model. If only the lung-sound bar fails, the model may show a murmur candidate but never 'no clear murmur'. If one of the first two bars fails: the model stays off and the heart finding must not say 'no clear murmur' to anyone.",
+  "changes_from_v1": [
+    "New training option: real lung recordings (ICBHI official training part) mixed into half of the training windows, 20 dB quieter to 3 dB louder than the heart recording.",
+    "Reason: on training patients a lung sound as loud as the heart recording raised 'murmur patient shown no clear murmur' from 0.08 to 0.19.",
+    "Selection within 0.01 is now decided by AUROC with an equally loud lung sound mixed in (ICBHI official test part), not by pooled PhysioNet AUROC. Reason: pooled PhysioNet AUROC mostly shows the difference between its hospitals' devices once those records are used in training.",
+    "New pass bar with lung sounds. The bars of v1 are unchanged."
+  ],
+  "pass_bar_with_lung_sounds": {
+    "input": "The same test recordings with a KAUH lung recording mixed in at equal loudness. KAUH is not used for training or selection.",
+    "max_no_murmur_patients_shown_present": 0.2,
+    "max_murmur_patients_shown_absent": 0.15
+  }
+}
