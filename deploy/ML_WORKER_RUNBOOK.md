@@ -1,4 +1,27 @@
-# Frozen separator worker — deployed operations reference
+# ML worker operations reference
+
+The worker separates new recordings with PENN. The earlier Conv-TasNet checkpoint
+stays on the server for rollback only.
+
+## PENN separator
+
+`STETHOFUSE_SEPARATOR=penn` (the default in `compose.ml.yaml`) makes the API and
+the worker use PENN (Wang et al., 2026;
+https://github.com/HsiWu/PENN-for-chest-sound-separation) instead of the
+Conv-TasNet checkpoint. Set the same value for both, because jobs are stored per
+model version. PENN's files are not in this repository. Copy `Module.py` and
+`model-Dual_Trans_Decoder-False-False-False-250Hz-60Hz` (from the authors'
+`models.zip`) into `<runtime root>/models/penn/`; the worker refuses to start
+unless their SHA-256 hashes equal those in `app/m1/ml_contract.py`. Outputs are
+limited to heart below 250 Hz and lung 60-1200 Hz, the bands PENN was measured
+with; the lung output is an equal mix of PENN's lung and the band-filtered
+recording. To roll back, set `STETHOFUSE_SEPARATOR=convtasnet` for both services;
+results already made with PENN stay available.
+
+Use root owner, group 10001, directory mode 0750 and file mode 0440, as for the
+earlier model. Both folders stay in the encrypted backup scope.
+
+## Status of the earlier frozen separator
 
 **CURRENT OPERATIONAL STATUS (3 October 2026):** the reviewed Frost interface is
 deployed at `b6ee625`, schema3. Real-account Staff/Analyst/Admin acceptance and
@@ -18,7 +41,7 @@ for the deployment/acceptance receipt. No model training, T9 rerun, provider
 redesign, new listener, Caddy reload or Cloudflare change occurred. Axora was
 not modified.
 
-## Immutable artifact and environment
+## Earlier model: immutable artifact and environment
 
 Model ID: `stethofuse-tcn-small-hls-refit-waveform-v2`, Conv-TasNet N64/B32/H64,
 171,313 parameters. Load once at worker startup, strict state dict, eval and
@@ -129,21 +152,6 @@ environment: `python -m app.m1.worker`. `--once` claims at most one job for
 bounded operator/synthetic acceptance. No command invokes a training or
 evaluation runner. Local Git provenance reports HEAD and worktree-dirty state;
 container provenance uses the reviewed build's `STETHOFUSE_CODE_GIT_SHA`.
-
-## PENN separator
-
-`STETHOFUSE_SEPARATOR=penn` (the default in `compose.ml.yaml`) makes the API and
-the worker use PENN (Wang et al., 2026;
-https://github.com/HsiWu/PENN-for-chest-sound-separation) instead of the
-Conv-TasNet checkpoint. Set the same value for both, because jobs are stored per
-model version. PENN's files are not in this repository. Copy `Module.py` and
-`model-Dual_Trans_Decoder-False-False-False-250Hz-60Hz` (from the authors'
-`models.zip`) into `<runtime root>/models/penn/`; the worker refuses to start
-unless their SHA-256 hashes equal those in `app/m1/ml_contract.py`. Outputs are
-limited to heart below 250 Hz and lung 60-1200 Hz, the bands PENN was measured
-with; the lung output is an equal mix of PENN's lung and the band-filtered
-recording. To roll back, set `STETHOFUSE_SEPARATOR=convtasnet` for both services;
-recordings separated with PENN then show as not yet separated for the old model.
 
 ## Production service configuration (deployed 29 September 2026)
 

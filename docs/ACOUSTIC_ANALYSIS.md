@@ -30,13 +30,37 @@ upstream model-card accuracy as StethoFuse accuracy. A representative patient-wi
 evaluation of the complete mixed-audio pipeline, threshold calibration and expert
 review remain required before clinical-performance claims.
 
+### Check with the PENN separator, 22 December 2026
+
+The findings were compared on labelled patient recordings before PENN replaced the
+earlier separator: 120 CirCor patients (60 with a murmur, 60 without) and 100 ICBHI
+recordings from 33 patients (30 neither, 30 crackle, 30 wheeze, 10 both). Up to 16
+seconds of each recording were used. "Correct" and "wrong" count definite findings only.
+
+| Finding shown | Separator | Correct | Wrong | Uncertain |
+| --- | --- | ---: | ---: | ---: |
+| Heart | Earlier model | 16 | 12 | 92 |
+| Heart | PENN | 21 | 12 | 87 |
+| Lung | Earlier model | 10 | 11 | 79 |
+| Lung | PENN | 8 | 16 | 76 |
+
+- The separators do not differ clearly (exact paired tests, p = 0.23 or higher).
+- **No murmur was reported for any of the 60 murmur patients, with either separator.**
+  The heart model scores murmurs higher than normal hearts on the original recording
+  (AUROC 0.74), but its highest murmur score was 0.49 and the display rule needs 0.70.
+- PENN's lung track contains half of the filtered recording, so its agreement with
+  the original recording is weaker evidence than before.
+
+These results do not support clinical use of the findings. The display rule was not
+changed on this sample, because a new threshold needs separate calibration patients.
+
 ## Additive architecture
 
 The existing dedicated CPU worker loads the analyzers locally with no network,
 remote code or runtime download. Pinned model revisions and every runtime file's
-SHA-256 are in `research/configs/acoustic_analysis_v1.json`. The existing frozen
-T8 v2 separator, its checkpoint, specification, source and numerical dependencies
-are preserved. Analysis executes after the saved float32 WAVs are verified.
+SHA-256 are in `research/configs/acoustic_analysis_v1.json`. Separation uses PENN
+(see [ARCHITECTURE.md](../ARCHITECTURE.md#heart-and-lung-separation)). Analysis
+executes after the saved float32 WAVs are verified.
 
 Structured output is stored in `m1_results.provenance_json.analysis`; SQLite schema
 version 3 and the existing storage layout do not change. A component failure
