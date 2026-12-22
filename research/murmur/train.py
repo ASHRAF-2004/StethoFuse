@@ -85,7 +85,7 @@ def augment(x: torch.Tensor) -> torch.Tensor:
 def score(model, recordings, device, size=64) -> list[float]:
     """Mean window logit per recording. One fixed batch size: the AMD driver compiles new code for every new size."""
     model.eval()
-    parts = [windows(x) for x in recordings]
+    parts = [windows(x)[1] for x in recordings]
     owner = np.repeat(np.arange(len(parts)), [len(p) for p in parts])
     flat, logits = np.concatenate(parts), []
     for start in range(0, len(flat), size):
