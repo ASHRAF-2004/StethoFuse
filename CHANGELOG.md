@@ -4,7 +4,7 @@ Changes use dates and immutable source/release identities, not invented semantic
 
 ## 2026-12-23
 
-- The public listening sample is now a real recording of an adult patient (BRACETS dataset, CC BY 4.0). It replaces a recording from a training manikin. **Not live yet.** See [ATTRIBUTION.md](frontend/public/audio/listening-sample/ATTRIBUTION.md).
+- The public listening sample is now a real recording of an adult patient (BRACETS dataset, CC BY 4.0). It replaces a recording from a training manikin. Live since 23 December 2026 as website `20261223T013802Z-63b34df60751` from branch `release/sample-20261223` (`a61e263`); the server did not change. See [ATTRIBUTION.md](frontend/public/audio/listening-sample/ATTRIBUTION.md).
 - Released live from branch `release/guest-20261222` (`e4219dc`): guest access, the quarter lung mix and the calm start. Server `20261222T215950Z-a48c5df6a57e`, website `20261222T220141Z-eceb15b5c32a` (times in UTC). Database schema 3 and stored data are unchanged.
 - A complete guest visit on the live website passed, and its data was deleted at sign-out. A visitor who signed out during a separation lost access at once; the data was deleted about two minutes later.
 
